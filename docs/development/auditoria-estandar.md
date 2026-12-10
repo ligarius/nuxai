@@ -137,7 +137,7 @@ Jobs que hacen fallar el estándar. Los cuatro existentes son checks requeridos 
 
 ## 6. Recorte de alcance (equipo de una persona)
 
-20 sprints de dos semanas para una persona con Claude Code no caben con el alcance actual sin recortar pruebas o seguridad, que el estándar no permite recortar. Propuesta en el ADR 0016 (#62), pendiente de decisión de Liga:
+20 sprints de dos semanas para una persona con Claude Code no caben con el alcance actual sin recortar pruebas o seguridad, que el estándar no permite recortar. Propuesta en el ADR 0016 (#62). **Aceptada por Liga el 2026-12-10**; el roadmap ya la refleja:
 
 | Se mueve | De | A |
 |---|---|---|

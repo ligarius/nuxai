@@ -30,8 +30,8 @@ Quién revisa: el autor de un cambio no lo aprueba. Un cambio que toca seguridad
 | 0. Plataforma Linux (S0–S3) | Entorno reproducible en host limpio; paquetes de Ubuntu 26.04 disponibles; sesión Wayland estable en VM; la ISO arranca e instala sin intervención en QEMU con BIOS y UEFI + Secure Boot + TPM; cifrado LUKS2; CI de seguridad activo | Instalación, seguridad |
 | 1. AI Core (S4–S7) | Contrato de la API del gateway; streaming; conversación con modelo local sin Internet y sin GPU; cambio local/cloud sin tocar el cliente; el router no envía datos privados a la nube sin permiso; detección de hardware; fuzzing de la API | Unitarias, integración, seguridad |
 | 2. AI Desktop (S8–S11) | Flujos de la interfaz; política de contenido estricta de Tauri; presupuesto de RAM; arranque del shell en LXQt | Interfaz, integración |
-| 3. Agentes (S12–S15) | Solo herramientas de lectura hasta el S14; el agente no sale de sus permisos; todo queda en el Audit Log; casos de prompt injection en el CI; sandbox | Seguridad, integración |
-| 4. Memoria (S16–S17) | Consultar, modificar y borrar la memoria; respuestas con referencias verificables; fuzzing de parsers de documentos; nada se indexa sin permiso | Integración, seguridad |
+| 3. Agentes (S14–S16) | Solo herramientas de lectura en la beta (ADR 0016); el agente no sale de sus permisos; todo queda en el Audit Log; casos de prompt injection en el CI; sandbox | Seguridad, integración |
+| 4. Memoria (S12–S13) | Consultar, modificar y borrar la memoria; respuestas con referencias verificables; fuzzing de parsers de documentos; nada se indexa sin permiso | Integración, seguridad |
 | 5. Lanzamiento (S18–S19) | Todo P0 junto en instalación limpia; actualización y rollback; AppArmor en todos los servicios; pruebas en hardware real; auditoría externa | Instalación, hardware, seguridad |
 
 ## Pruebas disponibles hoy
