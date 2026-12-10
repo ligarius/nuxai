@@ -51,4 +51,3 @@ Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor p
 | Un PR de prueba dejó una clave RSA falsa en una rama del repositorio | Con `--all`, gitleaks bloqueaba todos los PR por una rama ajena | gitleaks analiza solo el historial de `HEAD`; la rama de prueba se borra |
 | `scripts/setup/dev-env.sh` usa `sudo apt-get` | Un cambio malicioso en el script se ejecutaría con privilegios en el equipo del desarrollador | Solo instala paquetes de Ubuntu con nombre fijo; cambios en `scripts/` requieren revisión; no modifica grupos ni configuración del sistema |
 | Liga es la única mantenedora | Una sola cuenta comprometida controla el repositorio | 2FA obligatorio, protección de `main` y reporte privado de vulnerabilidades (puerta de la fase 0) |
-
