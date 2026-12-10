@@ -17,7 +17,7 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 | 1. Sistema operativo | Ubuntu LTS, systemd, drivers, APT, Wayland, LXQt, labwc |
 | 2. AI Desktop Shell | Assistant, Launcher, Search, Agent Center, System Monitor |
 | 3. AI Core | AI Gateway (API tipo OpenAI), AI Router, sesiones y contexto |
-| 4. AI Runtime | Ollama, llama.cpp, proveedores cloud |
+| 4. AI Runtime | llama.cpp (por defecto), Ollama, vLLM, LocalAI y proveedores cloud, a elección (ADR 0009) |
 | 5. Agent Runtime | Agentes, Tool Registry, MCP, permisos, sandbox, auditoría |
 | 6. Datos y memoria | AI Memory, AI Indexer (RAG), SQLite + FTS5 + vectores |
 
@@ -28,7 +28,7 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 | `distro/` | Base Ubuntu, paquetes, branding, instalador, construcción de ISO, repositorio APT, rollback, LXQt, labwc, Wayland |
 | `applications/ai-desktop/` | AI Desktop Shell (React + TypeScript + Tauri) |
 | `services/` | ai-core, ai-router, ai-agentd, ai-memory, ai-indexer, ai-hardware, ai-policy |
-| `runtimes/` | Ollama, llama.cpp, proveedores cloud |
+| `runtimes/` | Adaptadores de llama.cpp, Ollama, vLLM, LocalAI y proveedores cloud |
 | `security/` | Permisos, sandbox, políticas, secretos, auditoría |
 | `integrations/` | MCP, D-Bus, systemd, portales, escritorio |
 | `tests/` | Unitarias, integración, seguridad, hardware, instalación |
@@ -40,7 +40,7 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 20 sprints de dos semanas hasta una beta pública (~10 meses). Detalle en [`docs/roadmap/`](docs/roadmap/README.md) y en los [hitos](https://github.com/ligarius/nuxai/milestones).
 
 - [ ] **Fase 0 (S0–S3):** plataforma Linux y primera ISO instalable
-- [ ] **Fase 1 (S4–S7):** AI Core — Gateway, Ollama, cloud y router, detección de hardware
+- [ ] **Fase 1 (S4–S7):** AI Core — Gateway, motores locales, cloud y router, detección de hardware
 - [ ] **Fase 2 (S8–S11):** AI Desktop Shell — Assistant, Launcher, Search
 - [ ] **Fase 3 (S12–S15):** Agentes — Agent Runtime, MCP, permisos y sandbox, System Agent
 - [ ] **Fase 4 (S16–S17):** Memoria y documentos — AI Memory, RAG

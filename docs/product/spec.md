@@ -34,9 +34,9 @@ Recomendaciones dinámicas que calcula `ai-hardware`, no requisitos rígidos. Ar
 
 | Perfil | Equipo | Uso de IA |
 |---|---|---|
-| AI Basic | Solo CPU, desde 8 GB de RAM | Modelos pequeños cuantizados con llama.cpp u Ollama; cloud cuando haga falta |
-| AI Pro | GPU dedicada | Modelos locales de mayor capacidad |
-| AI Workstation | GPU de alta capacidad o varias | Modelos locales avanzados |
+| AI Basic | Solo CPU, desde 8 GB de RAM | Modelos pequeños cuantizados con llama.cpp (por defecto) u Ollama; cloud cuando haga falta |
+| AI Pro | GPU dedicada | Modelos locales de mayor capacidad; también Ollama o LocalAI |
+| AI Workstation | GPU de alta capacidad o varias | Modelos locales avanzados; vLLM recomendado |
 
 Nuxai debe funcionar sin GPU.
 
@@ -44,9 +44,9 @@ Nuxai debe funcionar sin GPU.
 
 | Bloque | Incluye |
 |---|---|
-| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware, actualizaciones, recuperación validada |
+| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware, actualizaciones de todo (sistema, motores, modelos y CLIs) con `nuxai update`, recuperación validada |
 | B. Asistente | Chat con streaming, historial, modelo local, proveedor cloud, selector de proveedor y modelo, atajo de teclado |
-| C. Model Manager | Instalar Ollama, descargar y eliminar modelos, detectar RAM y GPU, ver recursos, elegir modelo |
+| C. Model Manager | Elegir motor (llama.cpp por defecto; Ollama, vLLM o LocalAI desde el Hub), descargar, actualizar y eliminar modelos, detectar RAM y GPU, ver recursos, elegir modelo |
 | D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar, mostrar fuentes |
 | E. System Agent | Consultar hardware y procesos, diagnóstico básico, comandos permitidos, autorización, registro |
 

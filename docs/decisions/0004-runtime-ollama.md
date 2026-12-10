@@ -1,6 +1,6 @@
 # ADR 0004: Ollama como runtime local inicial
 
-- Estado: aceptado
+- Estado: reemplazado por el ADR 0009
 - Fecha: 2026-12-10
 
 ## Contexto
