@@ -8,7 +8,9 @@
 #   2. no se abre el asistente de primer inicio (lxqt-config-session);
 #   3. el panel usa el backend wlroots y el plugin Qt de Wayland, no xcb;
 #   4. la sesión tiene XDG_SESSION_TYPE=wayland;
-#   5. labwc expone una salida (wlr-randr).
+#   5. labwc expone una salida (wlr-randr);
+#   6. los atajos de labwc lanzan programas instalados, y funcionan el
+#      portapapeles, las capturas, las notificaciones y el bloqueo (#37).
 #
 # No modifica el host: el repositorio se monta en solo lectura.
 # Uso: tests/integration/sesion-wayland-headless.sh
@@ -95,7 +97,7 @@ for proceso in labwc lxqt-session lxqt-panel; do
   if pgrep -u root -x "$proceso" >/dev/null; then falla "$proceso corre como root"; fi
 done
 
-if pgrep -x lxqt-config-session >/dev/null || grep -q 'No compositor configured' "$log"; then
+if pgrep -f lxqt-config-session >/dev/null || grep -q 'No compositor configured' "$log"; then
   falla "se abrió el asistente de primer inicio (falta compositor=labwc)"
 else
   ok "sin asistente de primer inicio"
@@ -127,6 +129,77 @@ if runuser -u "$usuario" -- env XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY=wayla
 else
   falla "wlr-randr no ve ninguna salida"
 fi
+
+# Componentes básicos del escritorio (S2-02, issue #37). Los comandos corren
+# como el usuario con el mismo entorno que el panel (Wayland y D-Bus).
+entorno=()
+[ -n "$panel" ] && mapfile -d "" entorno < <(runuser -u "$usuario" -- cat "/proc/$panel/environ")
+en_sesion() { runuser -u "$usuario" -- env -i "${entorno[@]}" "$@"; }
+
+rc="/home/$usuario/.config/labwc/rc.xml"
+if [ -f "$rc" ] && cmp -s "$rc" /etc/skel/.config/labwc/rc.xml; then
+  ok "la configuración de labwc de Nuxai llegó desde /etc/skel"
+else
+  falla "falta ~/.config/labwc/rc.xml de /etc/skel"
+fi
+if [ -f "$rc" ]; then
+  # Cada programa que lanza un atajo debe estar instalado.
+  mapfile -t programas < <(
+    { grep -o 'command="[^"]*"' "$rc" | sed 's/^command="//; s/"$//'
+      grep -o '<command>[^<]*</command>' "$rc" | sed 's/<[^>]*>//g'; } \
+      | sed 's/^lxqt-qdbus run //' | awk '{print $1}' | sort -u)
+  for programa in "${programas[@]}"; do
+    if command -v "$programa" >/dev/null; then
+      ok "atajo de labwc: $programa instalado"
+    else
+      falla "atajo de labwc: falta $programa"
+    fi
+  done
+fi
+
+if pgrep -u "$usuario" -x swayidle >/dev/null; then
+  ok "swayidle vigila la inactividad"
+else
+  falla "swayidle no corre (autostart de labwc)"
+fi
+
+if en_sesion sh -c 'printf nuxai-portapapeles | wl-copy' 2>/dev/null \
+  && [ "$(en_sesion wl-paste --no-newline 2>/dev/null)" = nuxai-portapapeles ]; then
+  ok "portapapeles: copiar y pegar con wl-clipboard"
+else
+  falla "portapapeles: wl-paste no devolvió lo copiado"
+fi
+
+if en_sesion grim /tmp/captura-prueba.png 2>/dev/null \
+  && [ "$(head -c 8 /tmp/captura-prueba.png | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ]; then
+  ok "captura de pantalla con grim (wlr-screencopy)"
+else
+  falla "no se pudo capturar la pantalla"
+fi
+
+if en_sesion dbus-send --session --print-reply --dest=org.freedesktop.Notifications \
+  /org/freedesktop/Notifications org.freedesktop.Notifications.GetServerInformation 2>/dev/null \
+  | grep -qi lxqt; then
+  ok "notificaciones: lxqt-notificationd responde por D-Bus"
+else
+  falla "notificaciones: nadie responde en org.freedesktop.Notifications"
+fi
+
+# Bloqueo: lo último, porque deja la sesión bloqueada.
+bloqueo="$(sed -n 's/^lock_command_wayland=//p' /etc/xdg/lxqt/session.conf)"
+if [ -n "$bloqueo" ] && command -v "${bloqueo%% *}" >/dev/null; then
+  ok "bloqueador de Wayland configurado: $bloqueo"
+else
+  falla "lock_command_wayland vacío o sin instalar: '$bloqueo'"
+fi
+en_sesion timeout 20 lxqt-leave --lockscreen >/dev/null 2>&1 || true
+for _ in $(seq 10); do pgrep -u "$usuario" -x swaylock >/dev/null && break; sleep 1; done
+if pgrep -u "$usuario" -x swaylock >/dev/null; then
+  ok "lxqt-leave --lockscreen bloquea la sesión con swaylock"
+else
+  falla "lxqt-leave --lockscreen no arrancó el bloqueador"
+fi
+pgrep -u "$usuario" -x labwc >/dev/null || falla "labwc terminó al bloquear"
 
 if [ "$fallos" -gt 0 ]; then
   echo "----- últimas líneas de la sesión -----"

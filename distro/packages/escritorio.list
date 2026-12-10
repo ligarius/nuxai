@@ -15,9 +15,19 @@ qt6-wayland            # sin él las apps Qt 6 caen a xcb sobre Xwayland
 
 # Herramientas que usa la configuración de labwc de LXQt
 swaybg                 # fondo de escritorio
-swayidle               # inactividad
+swayidle               # inactividad: bloqueo y apagado de pantallas
+swaylock               # bloqueo de sesión en Wayland (lock_command_wayland)
 wlopm                  # apagado de pantallas
 wlr-randr              # salidas (lo usa también la prueba de sesión)
+
+# Programas que lanzan los atajos de labwc (issue #37)
+featherpad             # editor de texto (Súper+F)
+featherpad-l10n        # traducciones del editor
+screengrab             # capturas de pantalla (Impr Pant)
+
+# Portapapeles y capturas desde la terminal (y para los agentes, más adelante)
+wl-clipboard           # wl-copy / wl-paste
+grim                   # captura por wlr-screencopy
 
 # Portales (capturas, selector de archivos, apps en sandbox)
 xdg-desktop-portal
