@@ -48,7 +48,7 @@ Ejemplo: `feat/s4-02-gateway-streaming`. Se borra la rama al fusionar.
 
 - Formato [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/): `tipo(ámbito opcional): resumen en minúsculas`. Tipos: `feat`, `fix`, `docs`, `ci`, `test`, `refactor`, `chore`.
 - El cuerpo explica el porqué y referencia la tarea: `Refs #12` o `Closes #12`.
-- Todos los commits llevan la línea `Signed-off-by` del [Developer Certificate of Origin](https://developercertificate.org/): `git commit -s`. Con ella el autor certifica que tiene derecho a aportar ese código bajo la licencia del proyecto (pendiente en el ADR 0008, issue #9).
+- Todos los commits llevan la línea `Signed-off-by` del [Developer Certificate of Origin](https://developercertificate.org/): `git commit -s`. Con ella el autor certifica que tiene derecho a aportar ese código bajo la licencia del proyecto, GPL-3.0 ([ADR 0008](../decisions/0008-licencia.md)).
 - Si una IA ayudó a escribir el commit, se indica con `Co-Authored-By:`.
 
 ## Pull requests
