@@ -4,7 +4,7 @@
 
 Basado en **Ubuntu LTS** con un escritorio ligero **LXQt sobre labwc y Wayland**, una interfaz propia (AI Desktop Shell) y un ecosistema de IA **híbrido**: modelos locales, proveedores cloud (BYOK) y agentes que ejecutan tareas bajo permisos controlados.
 
-> Estado: **Sprint 0 — validación de plataforma.** Todavía no hay ISO descargable. ¡Las contribuciones son bienvenidas!
+> Estado: **Sprint 0 — definición y preparación.** Todavía no hay ISO descargable. ¡Las contribuciones son bienvenidas!
 
 ## Principios
 
@@ -35,14 +35,16 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 | `docs/` | Arquitectura, desarrollo, producto, seguridad, decisiones (ADR), roadmap |
 | `scripts/` | Build, setup, release |
 
-## Roadmap (beta en ~16 semanas)
+## Roadmap
 
-- [ ] **Fase 0 (sem. 1–2):** Sprint 0 — Ubuntu + LXQt + labwc + Wayland, ISO experimental, CI
-- [ ] **Fase 1 (sem. 3–5):** AI Runtime — Gateway, Ollama, un proveedor cloud, streaming
-- [ ] **Fase 2 (sem. 6–8):** AI Desktop — Assistant con React + Tauri, atajo global
-- [ ] **Fase 3 (sem. 9–11):** Agentes — Agent Runtime, MCP, permisos, sandbox, System Agent
-- [ ] **Fase 4 (sem. 12–13):** Memoria y documentos — indexador, RAG con referencias
-- [ ] **Fase 5 (sem. 14–16):** Integración y beta privada
+20 sprints de dos semanas hasta una beta pública (~10 meses). Detalle en [`docs/roadmap/`](docs/roadmap/README.md) y en los [hitos](https://github.com/ligarius/nuxai/milestones).
+
+- [ ] **Fase 0 (S0–S3):** plataforma Linux y primera ISO instalable
+- [ ] **Fase 1 (S4–S7):** AI Core — Gateway, Ollama, cloud y router, detección de hardware
+- [ ] **Fase 2 (S8–S11):** AI Desktop Shell — Assistant, Launcher, Search
+- [ ] **Fase 3 (S12–S15):** Agentes — Agent Runtime, MCP, permisos y sandbox, System Agent
+- [ ] **Fase 4 (S16–S17):** Memoria y documentos — AI Memory, RAG
+- [ ] **Fase 5 (S18–S19):** Integración y beta pública
 
 ## Ediciones
 
