@@ -16,7 +16,7 @@ done
 
 dir="$(mktemp -d)"
 swtpm_pid=""
-# shellcheck disable=SC2329  # se invoca desde trap
+# shellcheck disable=SC2317,SC2329  # se invoca desde trap
 limpiar() {
   if [ -n "$swtpm_pid" ]; then kill "$swtpm_pid" 2>/dev/null || true; fi
   rm -rf "$dir"
