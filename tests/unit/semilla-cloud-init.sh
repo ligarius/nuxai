@@ -5,7 +5,8 @@
 #   1. el esquema de cloud-init la acepta;
 #   2. instala todos los paquetes de distro/packages/*.list y sddm;
 #   3. escribe cada archivo de distro/*/etc con el mismo contenido;
-#   4. aparta la sesión X11 de LXQt e inicia en graphical.target.
+#   4. aparta la sesión X11 de LXQt e inicia en graphical.target;
+#   5. no instala paquetes recomendados, como la prueba de sesión.
 # No necesita KVM. Uso: tests/unit/semilla-cloud-init.sh
 set -euo pipefail
 
@@ -70,6 +71,8 @@ if not any("dpkg-divert" in c and "/usr/share/xsessions/lxqt.desktop" in c for c
     falla("no aparta la sesión X11 de LXQt")
 if not any("set-default graphical.target" in c for c in cmds):
     falla("no fija graphical.target")
+if 'APT::Install-Recommends "false"' not in d.get("apt", {}).get("conf", ""):
+    falla("instala paquetes recomendados (las listas no los incluyen)")
 if d.get("ssh_pwauth") is not False:
     falla("SSH con contraseña no está desactivado")
 if fallos == 0:
