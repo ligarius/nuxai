@@ -132,7 +132,6 @@ Reglas que todos los contratos cumplen ([ADR 0005](../decisions/0005-seguridad-p
 
 | Tema | Dónde se decide |
 |---|---|
-| Licencia del núcleo | ADR 0008, issue #9 (Sprint 0) |
 | Método de construcción de la ISO, sistema de archivos y snapshots | ADR 0007, Sprint 3 |
 | Sandbox de agentes (bubblewrap + seccomp o contenedores) | Sprint 14 |
 | Proveedor cloud inicial | Sprint 6 |

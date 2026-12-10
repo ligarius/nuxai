@@ -70,7 +70,7 @@ Nuxai debe funcionar sin GPU.
 
 ## Modelo de proyecto
 
-Community (núcleo abierto) + Pro + Enterprise. Qué es abierto y qué no se decide en el ADR 0008 (issue #9) antes de aceptar contribuciones externas. El desarrollo asistido se hace solo con Claude Code ([CLAUDE.md](../../CLAUDE.md)).
+Community (núcleo abierto) + Pro + Enterprise. El núcleo es GPL-3.0 ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la Fase 6. El desarrollo asistido se hace solo con Claude Code ([CLAUDE.md](../../CLAUDE.md)).
 
 ## Dónde seguir
 

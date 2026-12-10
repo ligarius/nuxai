@@ -50,6 +50,10 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 
 **Community** (gratis, open source) · **Pro** (suscripción) · **Enterprise** (licencia empresarial). BYOK funciona en todos los planes.
 
+## Licencia
+
+GPL-3.0 ([LICENSE](LICENSE), [ADR 0008](docs/decisions/0008-licencia.md)).
+
 ## Contribuir
 
 Lee [CONTRIBUTING.md](CONTRIBUTING.md) y [CLAUDE.md](CLAUDE.md). Las decisiones técnicas están en [`docs/decisions/`](docs/decisions/).
