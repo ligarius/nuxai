@@ -162,6 +162,17 @@ if [ -f "$rc" ]; then
   done
 fi
 
+# lxqt-qdbus (atajos de menú, volumen y apps) depende de qdbus6 y notify-send.
+if grep -q 'lxqt-qdbus' "$rc" 2>/dev/null; then
+  for dep in qdbus6 notify-send; do
+    if command -v "$dep" >/dev/null; then
+      ok "lxqt-qdbus: $dep instalado"
+    else
+      falla "lxqt-qdbus: falta $dep (los atajos de labwc no funcionan)"
+    fi
+  done
+fi
+
 if pgrep -u "$usuario" -x swayidle >/dev/null; then
   ok "swayidle vigila la inactividad"
 else

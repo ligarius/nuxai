@@ -58,13 +58,13 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             color: raiz.tenue
             font.pixelSize: 16
-            text: Qt.locale().toString(new Date(), "dddd, d 'de' MMMM")
+            text: Qt.locale().toString(new Date(), Locale.LongFormat)
         }
         Timer {
             interval: 1000; running: true; repeat: true
             onTriggered: {
                 hora.text = Qt.formatTime(new Date(), "HH:mm")
-                fecha.text = Qt.locale().toString(new Date(), "dddd, d 'de' MMMM")
+                fecha.text = Qt.locale().toString(new Date(), Locale.LongFormat)
             }
         }
     }
