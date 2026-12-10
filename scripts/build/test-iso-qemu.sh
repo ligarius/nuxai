@@ -21,7 +21,9 @@ mkdir -p out
 
 iso="${1:-}"
 if [[ -z "$iso" ]]; then
-  iso="$(ls -t out/*.iso 2>/dev/null | head -n1 || true)"
+  # La ISO más reciente por fecha de modificación.
+  iso="$(find out -maxdepth 1 -name '*.iso' -printf '%T@ %p\n' 2>/dev/null |
+    sort -rn | head -n1 | cut -d' ' -f2- || true)"
 fi
 if [[ -z "$iso" || ! -f "$iso" ]]; then
   echo "No encuentro la ISO. Constrúyela con scripts/build/build-iso.sh o pasa la ruta." >&2
