@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Arranca una ISO de Nuxai en QEMU sin ventana y comprueba que llega al sistema.
+#
+# Uso: scripts/build/test-iso-qemu.sh [ruta.iso]
+#   Sin argumento usa la ISO más reciente en out/.
+#
+# Variables opcionales:
+#   NUXAI_RAM_MB    memoria de la VM (por defecto 4096, el perfil mínimo sin GPU)
+#   NUXAI_CPUS      CPUs de la VM (por defecto 2)
+#   NUXAI_TIMEOUT   segundos máximos de espera (por defecto 600)
+#   NUXAI_MARKER    texto que indica arranque correcto en la consola serie
+#                   (por defecto "NUXAI-BOOT-OK", que la ISO debe imprimir en ttyS0)
+#   NUXAI_UEFI=1    arrancar con OVMF (UEFI) en vez de BIOS
+#
+# Salida: 0 si aparece el marcador, 1 si falla o se agota el tiempo.
+# El registro completo queda en out/qemu-serial.log.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+mkdir -p out
+
+iso="${1:-}"
+if [[ -z "$iso" ]]; then
+  # La ISO más reciente por fecha de modificación.
+  iso="$(find out -maxdepth 1 -name '*.iso' -printf '%T@ %p\n' 2>/dev/null |
+    sort -rn | head -n1 | cut -d' ' -f2- || true)"
+fi
+if [[ -z "$iso" || ! -f "$iso" ]]; then
+  echo "No encuentro la ISO. Constrúyela con scripts/build/build-iso.sh o pasa la ruta." >&2
+  exit 1
+fi
+
+ram="${NUXAI_RAM_MB:-4096}"
+cpus="${NUXAI_CPUS:-2}"
+timeout_s="${NUXAI_TIMEOUT:-600}"
+marker="${NUXAI_MARKER:-NUXAI-BOOT-OK}"
+log="out/qemu-serial.log"
+: > "$log"
+
+command -v qemu-system-x86_64 >/dev/null || { echo "Falta qemu-system-x86_64 (apt install qemu-system-x86)." >&2; exit 1; }
+
+accel=(-machine q35)
+if [[ -w /dev/kvm ]]; then
+  accel+=(-enable-kvm -cpu host)
+else
+  echo "Aviso: sin KVM, el arranque será lento." >&2
+fi
+
+firmware=()
+if [[ "${NUXAI_UEFI:-0}" == "1" ]]; then
+  ovmf="/usr/share/OVMF/OVMF_CODE_4M.fd"
+  [[ -f "$ovmf" ]] || { echo "Falta OVMF ($ovmf). Instala el paquete ovmf." >&2; exit 1; }
+  firmware=(-drive "if=pflash,format=raw,readonly=on,file=$ovmf")
+fi
+
+echo "Arrancando $iso (RAM ${ram} MB, ${cpus} CPU, límite ${timeout_s}s)..."
+qemu-system-x86_64 "${accel[@]}" "${firmware[@]}" \
+  -m "$ram" -smp "$cpus" \
+  -cdrom "$iso" -boot d \
+  -display none -serial "file:$log" \
+  -nic user,model=virtio-net-pci \
+  -no-reboot &
+qpid=$!
+trap 'kill "$qpid" 2>/dev/null || true' EXIT
+
+for ((i = 0; i < timeout_s; i += 5)); do
+  if grep -q -- "$marker" "$log"; then
+    echo "OK: la ISO arrancó (marcador encontrado en ${i}s)."
+    exit 0
+  fi
+  if ! kill -0 "$qpid" 2>/dev/null; then
+    echo "FALLO: QEMU terminó antes de arrancar. Revisa $log." >&2
+    exit 1
+  fi
+  sleep 5
+done
+
+echo "FALLO: no apareció \"$marker\" en ${timeout_s}s. Revisa $log." >&2
+tail -n 40 "$log" >&2 || true
+exit 1
