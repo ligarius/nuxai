@@ -12,6 +12,7 @@ PAQUETES=(
   qemu-system-x86 qemu-utils ovmf
   swtpm swtpm-tools
   cpu-checker
+  cloud-image-utils ubuntu-cloudimage-keyring gpgv openssh-client curl
 )
 FIRMWARE_CODE=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
 FIRMWARE_VARS=/usr/share/OVMF/OVMF_VARS_4M.ms.fd
@@ -67,7 +68,7 @@ fi
 
 # 3. Verificaciones
 estado=0
-for b in git gh shellcheck qemu-system-x86_64 qemu-img swtpm; do
+for b in git gh shellcheck qemu-system-x86_64 qemu-img swtpm cloud-localds gpgv ssh curl; do
   if ! command -v "$b" >/dev/null 2>&1; then
     fallo "no se encuentra el comando $b"; estado=1
   fi

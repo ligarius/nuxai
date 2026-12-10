@@ -13,8 +13,7 @@ fi
 destino="$1"
 origen="$(cd "$(dirname "$0")" && pwd)"
 
-for componente in lxqt labwc wayland base; do
-  dir="$origen/$componente/etc"
+for dir in "$origen"/*/etc; do
   [ -d "$dir" ] || continue
   # Solo archivos normales, propiedad de root y legibles por todos (0644).
   while IFS= read -r -d '' archivo; do

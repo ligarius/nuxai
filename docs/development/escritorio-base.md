@@ -25,9 +25,10 @@ sudo distro/aplicar-config.sh /          # sobre el sistema en uso
 sudo distro/aplicar-config.sh /mnt/raiz  # sobre otra raíz
 ```
 
-Hoy contiene un archivo:
+Contiene:
 
 - `/etc/xdg/lxqt/session.conf`: la configuración por defecto de `lxqt-session` 2.3.0 con `compositor=labwc`. `startlxqtwayland` busca esa clave en `XDG_CONFIG_DIRS`; si no la encuentra, abre un asistente para elegir compositor en vez del escritorio. Cada usuario puede cambiarla en `~/.config/lxqt/session.conf`.
+- `/etc/sddm.conf.d/10-nuxai.conf`: greeter de SDDM en Wayland con labwc (propuesta del ADR 0010, se prueba en la [VM de desarrollo](dev-vm.md)).
 
 La sesión se inicia con `startlxqtwayland` (entrada "LXQt (Wayland)" en `/usr/share/wayland-sessions/lxqt-wayland.desktop`). Al primer inicio copia la configuración de labwc de LXQt a `~/.config/labwc/`.
 
