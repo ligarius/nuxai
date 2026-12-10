@@ -29,8 +29,8 @@ OK = funciona. Parcial = funciona con limitaciones. Falla = no funciona. Sin pro
 | Bloqueo de sesión | OK | Parcial | Sin probar | `lxqt-leave --lockscreen` y Súper+L arrancan swaylock (#37). swayidle bloquea a los 5 min y antes de suspender; el disparo por tiempo real no se esperó. Desbloquear con contraseña no se probó. |
 | Portales: selector de archivos | — | OK | Sin probar | `org.freedesktop.portal.FileChooser` v4 (portal de LXQt). |
 | Portales: compartir pantalla | — | OK | Sin probar | `org.freedesktop.portal.ScreenCast` v5 (portal wlr). No se probó una llamada real desde un navegador. |
-| Portales: captura | — | Falla | Sin probar | No hay `org.freedesktop.portal.Screenshot`: xdg-desktop-portal 1.21 exige un portal Access y ni LXQt ni wlr lo traen. Las capturas nativas (screengrab, grim) sí funcionan. |
-| Portales: preferencias (modo oscuro) | — | Falla | Sin probar | No hay `org.freedesktop.portal.Settings`: las apps en sandbox no ven el tema oscuro. |
+| Portales: captura | OK | Falla | Sin probar | En la VM (antes de #41) no había `org.freedesktop.portal.Screenshot`: xdg-desktop-portal 1.21 exige un portal Access y ni LXQt ni wlr lo traen. Con #41 (portal gtk para Access, wlr para la captura) la interfaz existe en CI; falta repetir en la VM y hacer una captura real por portal. |
+| Portales: preferencias (modo oscuro) | OK | Falla | Sin probar | Igual: faltaba `org.freedesktop.portal.Settings` en la VM; con #41 lo da el portal gtk. Que siga al tema de LXQt no está resuelto (lee la configuración de GNOME). |
 | Capturas de pantalla | OK | OK | Sin probar | `grim` (wlr-screencopy) en CI; Impr Pant lanza screengrab. |
 | Atajos globales | Parcial | — | Sin probar | Todos los programas que lanzan los atajos de `rc.xml` de labwc están instalados (#37). No se pulsaron teclas de verdad. |
 | Portapapeles | OK | — | Sin probar | `wl-copy`/`wl-paste` de ida y vuelta en la sesión (#37). |
@@ -42,9 +42,9 @@ OK = funciona. Parcial = funciona con limitaciones. Falla = no funciona. Sin pro
 
 ## Limitaciones conocidas
 
-1. **Portales de captura y de preferencias ausentes.** Las apps Flatpak y los navegadores no pueden pedir una captura por portal ni leer el modo oscuro. Arreglo posible: un portal que implemente Access y Settings (por ejemplo xdg-desktop-portal-gtk), con su coste en dependencias. Tarea: #41.
+1. **Portales de captura y de preferencias.** Faltaban; #41 agrega xdg-desktop-portal-gtk para Access y Settings. El modo oscuro por portal sale de la configuración de GNOME (gsettings), no del tema de LXQt.
 2. **Cualquier app Wayland puede capturar la pantalla.** labwc ofrece wlr-screencopy a todos los clientes, sin pedir permiso. Es una limitación de wlroots, no de Nuxai, y pesa en el modelo de amenazas cuando lleguen los agentes (Fase 3).
-3. **lxqt-powermanagement apaga el monitor con `xset`**, que es de X11. En Wayland el apagado lo hace swayidle con `wlopm` (#37); corregirlo es parte de #41.
+3. **lxqt-powermanagement apagaba el monitor con `xset`**, que es de X11. Desde #41 usa `wlopm`.
 4. **Suspensión no verificada.** Falla en la VM; sin hardware no se sabe si es del escritorio.
 5. **Sin Bluetooth** hasta que se agregue BlueZ y un applet.
 
