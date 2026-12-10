@@ -12,7 +12,8 @@
 #   6. los atajos de labwc lanzan programas instalados, y funcionan el
 #      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
 #   7. existen los portales de archivos, captura, pantalla y preferencias, y
-#      el apagado de pantallas no usa xset (#41).
+#      el apagado de pantallas no usa xset (#41);
+#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada.
 #
 # No modifica el host: el repositorio se monta en solo lectura.
 # Uso: tests/integration/sesion-wayland-headless.sh
@@ -161,6 +162,17 @@ if [ -f "$rc" ]; then
   done
 fi
 
+# lxqt-qdbus (atajos de menú, volumen y apps) depende de qdbus6 y notify-send.
+if grep -q 'lxqt-qdbus' "$rc" 2>/dev/null; then
+  for dep in qdbus6 notify-send; do
+    if command -v "$dep" >/dev/null; then
+      ok "lxqt-qdbus: $dep instalado"
+    else
+      falla "lxqt-qdbus: falta $dep (los atajos de labwc no funcionan)"
+    fi
+  done
+fi
+
 if pgrep -u "$usuario" -x swayidle >/dev/null; then
   ok "swayidle vigila la inactividad"
 else
@@ -213,6 +225,45 @@ if [ -n "$apagado" ] && [ "${apagado%% *}" != xset ] && command -v "${apagado%% 
   ok "lxqt-powermanagement apaga pantallas con: $apagado"
 else
   falla "monitorOffCommand no sirve en Wayland: '${apagado:-xset (por defecto)}'"
+fi
+
+# Apariencia "Noche" (Sprint 2): cada tema, icono e imagen que pide la
+# configuración está instalado.
+tema_iconos="$(sed -n "s/^icon_theme=//p" /etc/xdg/lxqt/lxqt.conf 2>/dev/null || true)"
+if [ -n "$tema_iconos" ] && [ -f "/usr/share/icons/$tema_iconos/index.theme" ]; then
+  ok "tema de iconos instalado: $tema_iconos"
+else
+  falla "el tema de iconos '${tema_iconos:-?}' de lxqt.conf no está instalado"
+fi
+tema_lxqt="$(sed -n "s/^theme=//p" /etc/xdg/lxqt/lxqt.conf 2>/dev/null || true)"
+[ -n "$tema_lxqt" ] && [ -d "/usr/share/lxqt/themes/$tema_lxqt" ] \
+  && ok "tema de LXQt instalado: $tema_lxqt" || falla "el tema de LXQt '${tema_lxqt:-?}' no existe"
+tema_labwc="$(sed -n 's|.*<name>\(.*\)</name>.*|\1|p' "$rc" 2>/dev/null | head -1)"
+[ -n "$tema_labwc" ] && [ -f "/usr/share/themes/$tema_labwc/openbox-3/themerc" ] \
+  && ok "tema de ventanas de labwc instalado: $tema_labwc" || falla "el tema de labwc '${tema_labwc:-?}' no existe"
+for archivo in \
+  "$(sed -n 's/^icon=//p' /etc/xdg/lxqt/panel.conf 2>/dev/null)" \
+  "$(sed -n 's/^Wallpaper=//p' /etc/xdg/pcmanfm-qt/lxqt/settings.conf 2>/dev/null)" \
+  $(sed -n 's/^lock_command_wayland=//p' /etc/xdg/lxqt/session.conf | grep -o '/[^ ]*'); do
+  if [ -n "$archivo" ] && [ -f "$archivo" ]; then
+    ok "existe $archivo"
+  else
+    falla "falta un archivo de la apariencia: '${archivo}'"
+  fi
+done
+if pgrep -u "$usuario" -f 'swaybg .*/usr/share/nuxai/fondos/' >/dev/null; then
+  ok "swaybg pinta el fondo de Nuxai"
+else
+  falla "swaybg no usa el fondo de Nuxai"
+fi
+tema_sddm="$(sed -n "s/^Current=//p" /etc/sddm.conf.d/10-nuxai.conf 2>/dev/null || true)"
+meta="/usr/share/sddm/themes/$tema_sddm/metadata.desktop"
+if [ -n "$tema_sddm" ] && [ -f "$meta" ] \
+  && [ -f "/usr/share/sddm/themes/$tema_sddm/$(sed -n 's/^MainScript=//p' "$meta")" ] \
+  && grep -qx 'QtVersion=6' "$meta"; then
+  ok "tema de SDDM instalado: $tema_sddm (Qt 6)"
+else
+  falla "el tema de SDDM '${tema_sddm:-?}' no está completo"
 fi
 
 # Bloqueo: lo último, porque deja la sesión bloqueada.

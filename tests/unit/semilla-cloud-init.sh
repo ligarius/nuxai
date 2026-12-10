@@ -4,7 +4,8 @@
 # contenedor ubuntu:26.04 con cloud-init, que:
 #   1. el esquema de cloud-init la acepta;
 #   2. instala todos los paquetes de distro/packages/*.list y sddm;
-#   3. escribe cada archivo de distro/*/etc con el mismo contenido;
+#   3. escribe cada archivo de distro/*/etc y distro/*/usr/share con el
+#      mismo contenido;
 #   4. aparta la sesión X11 de LXQt e inicia en graphical.target;
 #   5. no instala paquetes recomendados, como la prueba de sesión.
 # No necesita KVM. Uso: tests/unit/semilla-cloud-init.sh
@@ -54,11 +55,12 @@ for lista in glob.glob("/nuxai/distro/packages/*.list"):
 if "sddm" not in paquetes:
     falla("falta sddm")
 escritos = {w["path"]: w for w in d.get("write_files", [])}
-for dir_etc in glob.glob("/nuxai/distro/*/etc"):
+for prefijo in ("etc", "usr/share"):
+  for dir_etc in glob.glob("/nuxai/distro/*/" + prefijo):
     for base, _, archivos in os.walk(dir_etc):
         for a in archivos:
             origen = os.path.join(base, a)
-            destino = "/etc/" + os.path.relpath(origen, dir_etc)
+            destino = f"/{prefijo}/" + os.path.relpath(origen, dir_etc)
             w = escritos.get(destino)
             if w is None:
                 falla(f"no escribe {destino}"); continue

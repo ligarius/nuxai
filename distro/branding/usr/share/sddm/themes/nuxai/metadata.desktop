@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Nuxai
+Description=Pantalla de inicio de Nuxai, tema "Noche" (Sprint 2)
+Type=sddm-theme
+Version=0.1
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=nuxai
+Theme-API=2.0
+QtVersion=6
