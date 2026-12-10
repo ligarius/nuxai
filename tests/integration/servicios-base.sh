@@ -48,7 +48,12 @@ else
 fi
 
 # Sockets en escucha: columnas de "ss -H -tuln": Netid State Recv-Q Send-Q Local:Puerto ...
+if ! escuchas="$(ss -H -tuln)"; then
+  falla "no se pudo ejecutar ss: no se comprobaron los puertos"
+  escuchas=""
+fi
 while read -r proto _ _ _ local _; do
+  [ -n "${local:-}" ] || continue
   puerto="${local##*:}"
   direccion="${local%:*}"
   direccion="${direccion%%%*}"   # quita "%interfaz"
@@ -61,7 +66,7 @@ while read -r proto _ _ _ local _; do
   else
     falla "escucha no permitida: $proto $local"
   fi
-done < <(ss -H -tuln)
+done <<<"$escuchas"
 
 if [ "$fallos" -gt 0 ]; then
   echo "[servicios] $fallos comprobaciones fallaron"
