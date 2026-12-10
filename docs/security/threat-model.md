@@ -1,6 +1,6 @@
 # Modelo de amenazas de Nuxai (v0.2)
 
-Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026-12-10).
+Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026-12-10), ajustada el mismo día con la revisión del roadmap (#47). La v0.3, con la capa de cómputo, se escribe en el Sprint 2 (#53).
 
 ## Activos
 
@@ -19,6 +19,7 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 - Atacante con acceso físico (equipo robado)
 - Atacante en la cadena de suministro (dependencias, CI, cuentas de mantenedores)
 - Modelos o pesos manipulados
+- Firmware, drivers o bibliotecas de GPU vulnerables o manipulados
 
 ## Superficies de ataque
 
@@ -28,7 +29,9 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 - AI Desktop Shell (Tauri/webview)
 - Instalación de apps, herramientas del Hub y modelos
 - Repositorio APT y proceso de actualización
-- Arranque y disco
+- Arranque y disco, incluidos los módulos del kernel fuera del árbol (drivers de GPU) y la llave MOK
+- Caché de modelos compartida entre apps
+- Micrófono y audio (dictado y lectura locales)
 - CI de GitHub Actions: acciones de terceros, binarios descargados en los workflows y permisos del token
 - Scripts de desarrollo que instalan paquetes con `sudo` en el equipo de quien contribuye
 
@@ -53,3 +56,15 @@ Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor p
 | Liga es la única mantenedora | Una sola cuenta comprometida controla el repositorio | 2FA obligatorio, protección de `main` y reporte privado de vulnerabilidades (puerta de la fase 0) |
 | Varios motores locales a elección (ADR 0009) | Imágenes de contenedor o modelos manipulados; más superficie de ataque | Imágenes fijadas por digest en un manifiesto firmado, sumas SHA-256 de modelos, lista de fuentes permitidas, un solo motor activo por defecto, cada motor sin root y solo en socket local |
 | Todo actualizable (ADR 0009) | Motores o CLIs desactualizados con fallas conocidas; una actualización rota deja el sistema sin IA | `nuxai update` avisa de versiones con fallas, verifica firma y suma antes de instalar y conserva la versión anterior para volver atrás |
+
+## Cambios por la revisión del roadmap
+
+| Cambio | Efecto en el riesgo | Tratamiento |
+|---|---|---|
+| Un solo motor local en la beta (ADR 0012) | Menos superficie: un adaptador, una fuente de actualización y sin imágenes de contenedor hasta la fase 6 | Los riesgos de Ollama, vLLM y LocalAI de la tabla anterior pasan a la fase 6 |
+| Capa de cómputo en la fase 0 (ADR 0011) | Drivers propietarios, módulos fuera del árbol y firmware amplían la base de confianza del arranque; una llave MOK mal guardada permite cargar módulos firmados por un atacante | Política de drivers y firma de módulos decidida en la puerta de la fase 0; análisis completo en la v0.3 (#53) |
+| Caché única de modelos compartida (ADR 0013) | Un modelo manipulado afecta a todas las apps; una app podría escribir en la caché de otra | Solo el servicio dueño de la caché escribe; las apps leen; verificación de suma SHA-256 antes de usar y licencia registrada |
+| Modo offline estricto y prueba de egreso (ADR 0014) | Local-first deja de depender de la buena conducta de cada servicio | Servicios con `IPAddressDeny=` de systemd por defecto y prueba de egreso en el CI desde el Sprint 4 (#56) |
+| Firma de releases con llave en hardware desde el Sprint 3 | Antes, la primera ISO se habría publicado sin un proceso de firma definido | La ISO del Sprint 3 se firma con llave en hardware; queda en la puerta de la fase 0 |
+| Rollback probado antes de la ISO | Una actualización rota sin vuelta atrás deja el equipo inservible (sistema no inmutable, ADR 0003) | Prueba de rollback en QEMU (#54) en la puerta de la fase 0 |
+| Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
