@@ -16,6 +16,27 @@ El desarrollo de Nuxai se hace con Claude Code. Este archivo se carga en cada se
 
 Más detalle en [docs/development/codigo-generado-por-ia.md](docs/development/codigo-generado-por-ia.md).
 
+## Estándar de ingeniería
+
+- El equipo sin GPU es el caso base. Toda función nueva dice qué hace en 4 y 8 GB.
+- Ninguna cifra de RAM, rendimiento o consumo se afirma sin medición reproducible.
+- Toda decisión de arquitectura entra como ADR propuesto; los ADR vigentes mandan.
+- Pruebas primero. El CI es el juez. Ninguna prueba se desactiva para pasar.
+- Nada se da por hecho: si no se puede comprobar, va a "Verificaciones pendientes"
+  con el comando exacto.
+- Nada de "funciona" sin comando y salida pegados en el PR.
+- Local-first es verificable: sin escucha fuera de loopback y sin egreso no autorizado,
+  con prueba en CI. Sin telemetría. Nube solo con permiso explícito y aviso.
+- Los modelos se descargan una vez, se verifican por suma y llevan licencia visible.
+- El motor se carga al pedirlo y se descarga por inactividad; un solo motor activo.
+- Toda actualización tiene vuelta atrás probada antes de publicarse.
+- Los agentes no corren como root, tienen permisos por herramienta y dejan registro;
+  el contenido externo es dato, nunca instrucción.
+- La IA implícita (dictado, lectura, OCR, búsqueda) tiene prioridad sobre los agentes.
+- Dependencias fijadas, acciones por SHA, builds reproducibles, releases firmadas.
+- La especificación vive en el repo. Ningún documento cita un ADR reemplazado.
+- Un cambio pequeño por PR, con DCO y Conventional Commits. El autor no se aprueba.
+
 ## Flujo de trabajo
 
 - Cada tarea es un issue con los 7 campos de la plantilla [Tarea](.github/ISSUE_TEMPLATE/tarea.md). Si falta alguno, pregunta antes de escribir código.
