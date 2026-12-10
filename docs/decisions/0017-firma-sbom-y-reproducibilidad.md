@@ -1,0 +1,28 @@
+# ADR 0017: Firma de releases con llave en hardware, SBOM y reproducibilidad
+
+- Estado: propuesto
+- Fecha: 2026-12-10
+- Issue: #63
+
+## Contexto
+
+El roadmap exige que la ISO del Sprint 3 sea reproducible y esté firmada con llave en hardware (puerta de la fase 0). El método de construcción se decide en el ADR 0007 (#4). Falta decidir cómo se firma, qué SBOM se publica y cómo se mide la reproducibilidad.
+
+Comprobado en `ubuntu:26.04` el 2026-12-10: `cosign` 2.6.2, `diffoscope` 314, `reprotest` 0.7.32 y `python3-spdx-tools` 0.8.3 están en el archivo; `syft`, `trivy` y `cyclonedx-cli` no.
+
+## Decisión
+
+1. **Firma:** cada release (ISO, `SHA256SUMS` y repositorio APT) se firma con una llave guardada en un token de hardware que custodia la mantenedora, fuera del CI. El CI produce los artefactos y sus sumas; la firma se hace en un paso manual documentado. Herramienta concreta (OpenPGP en token o `cosign` con llave en hardware): se elige al implementar #63 con la documentación de la versión del archivo.
+2. **SBOM:** la ISO publica la lista de paquetes Debian instalados con versión y origen, en SPDX, generada desde la base de datos de `dpkg` de la imagen.
+3. **Reproducibilidad:** el CI construye dos veces el mismo commit y compara sumas; si difieren, `diffoscope` lista las diferencias y cada una tiene issue. La meta es suma idéntica; mientras no se logre, la release dice qué no es reproducible.
+4. **Nada de `curl | sh`:** todo binario descargado en el build o el CI se verifica por suma fijada en el repo.
+
+## Consecuencias
+
+- La llave no puede filtrarse desde el CI, a cambio de un paso manual por release.
+- Una sola custodia (Liga): hace falta un procedimiento de respaldo y revocación de la llave.
+
+## Alternativas consideradas
+
+- **Firma sin llave (Sigstore keyless) en el CI:** depende de la identidad de GitHub y del servicio público; el roadmap pide llave en hardware.
+- **Llave en un secreto de GitHub Actions:** una cuenta o una acción comprometida la expone.
