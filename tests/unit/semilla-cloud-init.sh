@@ -73,6 +73,9 @@ if not any("set-default graphical.target" in c for c in cmds):
     falla("no fija graphical.target")
 if 'APT::Install-Recommends "false"' not in d.get("apt", {}).get("conf", ""):
     falla("instala paquetes recomendados (las listas no los incluyen)")
+for w in escritos.values():
+    if w["path"].startswith("/etc/sudoers.d/") and "NOPASSWD: ALL" in w.get("content", ""):
+        falla(f"{w['path']} da sudo sin contraseña para todo")
 if d.get("ssh_pwauth") is not False:
     falla("SSH con contraseña no está desactivado")
 if fallos == 0:

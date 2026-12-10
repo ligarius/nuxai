@@ -108,6 +108,13 @@ generar_semilla() {
       echo "      [Autologin]"
       echo "      User=$USUARIO"
       echo "      Session=lxqt-wayland.desktop"
+      echo "  - path: /etc/sudoers.d/90-nuxai-prueba"
+      echo "    owner: root:root"
+      echo "    permissions: '0440'"
+      echo "    content: |"
+      echo "      # Solo para create-dev-vm.sh --prueba: quitar el inicio automático"
+      echo "      # y reiniciar SDDM para comprobar la pantalla de inicio."
+      echo "      $USUARIO ALL=(root) NOPASSWD: /usr/bin/rm -f /etc/sddm.conf.d/90-nuxai-prueba.conf, /usr/bin/systemctl restart sddm.service"
     fi
     echo "runcmd:"
     echo "  # Sin sesión X11: se aparta la entrada de LXQt en X11 con dpkg-divert,"
@@ -270,9 +277,12 @@ fi
 grep -q 'platforms/libqxcb' "/proc/$panel/maps" && falla "el panel usa xcb (X11)" || ok "el panel no usa xcb"
 [ -e /usr/share/xsessions/lxqt.desktop ] && falla "existe la sesión X11 de LXQt" || ok "sin sesión X11 de LXQt"
 pgrep -x Xorg >/dev/null && falla "hay un servidor Xorg" || ok "sin servidor Xorg"
-# Pantalla de inicio (ADR 0010): se cierra la sesión gráfica y SDDM debe
-# mostrar el greeter en Wayland, con labwc como usuario sddm y sin Xorg.
-loginctl terminate-session "$sid" || falla "no se pudo cerrar la sesión $sid"
+# Pantalla de inicio (ADR 0010): sin inicio automático, SDDM debe mostrar
+# el greeter en Wayland, con labwc como usuario sddm y sin Xorg.
+# (Cerrar la sesión con loginctl no sirve: SDDM 0.21 lo trata como un fallo
+# de sddm-helper y no vuelve a mostrar el greeter.)
+sudo -n /usr/bin/rm -f /etc/sddm.conf.d/90-nuxai-prueba.conf || falla "no se pudo quitar el inicio automático"
+sudo -n /usr/bin/systemctl restart sddm.service || falla "no se pudo reiniciar sddm"
 greeter=""
 for _ in $(seq 60); do
   greeter="$(pgrep -u sddm -f sddm-greeter || true)"

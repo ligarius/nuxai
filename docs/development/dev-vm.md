@@ -42,7 +42,9 @@ En la pantalla de inicio, elige la sesión "LXQt (Wayland)" y entra con el usuar
 - la sesión de logind es de tipo `wayland` y la sesión tiene `XDG_SESSION_TYPE=wayland`;
 - el panel no usa el plugin Qt `xcb`;
 - no existe la sesión X11 de LXQt ni corre Xorg;
-- al cerrar la sesión, SDDM muestra el greeter con labwc como usuario `sddm`, sin Xorg (la prueba del ADR 0010).
+- sin el inicio automático, SDDM muestra el greeter con labwc como usuario `sddm`, sin Xorg (la prueba del ADR 0010).
+
+Solo en `--prueba`, la VM lleva dos archivos más: `/etc/sddm.conf.d/90-nuxai-prueba.conf` (inicio automático) y `/etc/sudoers.d/90-nuxai-prueba`, que deja a `nuxai` ejecutar sin contraseña únicamente el borrado de ese archivo y `systemctl restart sddm.service`.
 
 Al terminar apaga la VM. El tiempo máximo es `NUXAI_ESPERA_MIN` (30 minutos con KVM, 180 sin KVM).
 
