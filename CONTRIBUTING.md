@@ -13,6 +13,7 @@ Las decisiones de arquitectura se registran como ADR en `docs/decisions/`:
 ## Pull requests
 
 - Un cambio por pull request, con descripción clara y pruebas. Usa la plantilla de PR.
+- Estándares de código, ramas y commits: [docs/development/standards.md](docs/development/standards.md).
 - Si usas IA para escribir código, sigue [docs/development/codigo-generado-por-ia.md](docs/development/codigo-generado-por-ia.md).
 - Rust: `cargo fmt` y `cargo clippy` sin avisos. TypeScript: lint y pruebas.
 - Commits firmados con `git commit -s` (Developer Certificate of Origin).

@@ -16,6 +16,14 @@ El desarrollo de Nuxai se hace con Claude Code. Este archivo se carga en cada se
 
 Más detalle en [docs/development/codigo-generado-por-ia.md](docs/development/codigo-generado-por-ia.md).
 
+## Flujo de trabajo
+
+- Cada tarea es un issue con los 7 campos de la plantilla [Tarea](.github/ISSUE_TEMPLATE/tarea.md). Si falta alguno, pregunta antes de escribir código.
+- Rama propia por tarea (`feat/`, `fix/`, `docs/`, `ci/`, `chore/` o la `claude/` de tu sesión), nunca trabajo directo en `main`.
+- Commits con Conventional Commits y `git commit -s` (DCO), con `Refs #<issue>`.
+- Un PR pequeño por tarea, en borrador hasta que el CI esté en verde, con la plantilla completa. No fusiones: lo hace una persona mantenedora.
+- Detalle de convenciones por lenguaje, ramas y revisión en [docs/development/standards.md](docs/development/standards.md).
+
 ## Skills del proyecto
 
 Están en `.claude/skills/` y Claude Code las carga solo. También se pueden llamar con `/iso-qemu`, `/revision-seguridad` y `/nueva-tarea-adr`. Úsalas cuando apliquen:
