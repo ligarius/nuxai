@@ -10,7 +10,9 @@
 #   4. la sesión tiene XDG_SESSION_TYPE=wayland;
 #   5. labwc expone una salida (wlr-randr);
 #   6. los atajos de labwc lanzan programas instalados, y funcionan el
-#      portapapeles, las capturas, las notificaciones y el bloqueo (#37).
+#      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
+#   7. existen los portales de archivos, captura, pantalla y preferencias, y
+#      el apagado de pantallas no usa xset (#41).
 #
 # No modifica el host: el repositorio se monta en solo lectura.
 # Uso: tests/integration/sesion-wayland-headless.sh
@@ -74,9 +76,11 @@ uid="$(id -u "$usuario")"
 runtime="/run/user/$uid"
 install -d -m 700 -o "$usuario" -g "$usuario" "$runtime"
 
+# XDG_CURRENT_DESKTOP=LXQt: lo pone SDDM desde DesktopNames de
+# lxqt-wayland.desktop; sin él los portales no saben qué escritorio es.
 runuser -u "$usuario" -- env -i \
   HOME="/home/$usuario" USER="$usuario" PATH=/usr/bin:/bin LANG=C.UTF-8 \
-  XDG_RUNTIME_DIR="$runtime" \
+  XDG_RUNTIME_DIR="$runtime" XDG_CURRENT_DESKTOP=LXQt \
   WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
   setsid dbus-run-session startlxqtwayland >"$log" 2>&1 &
 
@@ -183,6 +187,32 @@ if en_sesion dbus-send --session --print-reply --dest=org.freedesktop.Notificati
   ok "notificaciones: lxqt-notificationd responde por D-Bus"
 else
   falla "notificaciones: nadie responde en org.freedesktop.Notifications"
+fi
+
+# Portales (#41): captura y compartir pantalla por wlr; preferencias (modo
+# oscuro) y acceso por un backend que los implemente.
+# En el contenedor no hay systemd --user: se arranca PipeWire a mano (el
+# portal wlr lo necesita para compartir pantalla) y se reinicia el portal
+# para que D-Bus lo active con PipeWire y WAYLAND_DISPLAY ya disponibles.
+# En la VM lo hace systemd.
+en_sesion setsid pipewire >/tmp/pipewire.log 2>&1 &
+sleep 2
+pkill -u "$usuario" -f '^/usr/libexec/xdg-desktop-portal' || true
+sleep 2
+interfaces="$(en_sesion timeout 60 dbus-send --session --print-reply --dest=org.freedesktop.portal.Desktop \
+  /org/freedesktop/portal/desktop org.freedesktop.DBus.Introspectable.Introspect 2>/dev/null || true)"
+for i in FileChooser ScreenCast Screenshot Settings; do
+  if grep -q "interface name=\"org.freedesktop.portal.$i\"" <<<"$interfaces"; then
+    ok "portal $i disponible"
+  else
+    falla "falta el portal $i"
+  fi
+done
+apagado="$(sed -n 's/^monitorOffCommand=//p' /etc/xdg/lxqt/power.conf 2>/dev/null)"
+if [ -n "$apagado" ] && [ "${apagado%% *}" != xset ] && command -v "${apagado%% *}" >/dev/null; then
+  ok "lxqt-powermanagement apaga pantallas con: $apagado"
+else
+  falla "monitorOffCommand no sirve en Wayland: '${apagado:-xset (por defecto)}'"
 fi
 
 # Bloqueo: lo último, porque deja la sesión bloqueada.

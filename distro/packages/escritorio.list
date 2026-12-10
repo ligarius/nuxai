@@ -33,6 +33,7 @@ grim                   # captura por wlr-screencopy
 xdg-desktop-portal
 xdg-desktop-portal-lxqt
 xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk  # Access y Settings: diálogo de captura y modo oscuro (#41)
 
 # Audio
 pipewire
