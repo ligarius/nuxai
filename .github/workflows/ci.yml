@@ -49,3 +49,18 @@ jobs:
             exit 0
           fi
           shellcheck --severity=style "${archivos[@]}"
+
+  sesion-wayland:
+    name: Sesión Wayland (contenedor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sesión LXQt + labwc sin pantalla en ubuntu:26.04
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/integration/sesion-wayland-headless.sh

@@ -1,0 +1,14 @@
+# Paquetes del sistema base de Nuxai (Sprint 1, issue #29).
+# Un paquete por línea; "#" inicia un comentario. Solo paquetes de
+# Ubuntu 26.04 LTS "resolute" (ADR 0006), main o universe.
+# Se instalan con --no-install-recommends: lo que haga falta va aquí.
+
+ubuntu-minimal       # base mínima oficial de Ubuntu
+sudo
+ca-certificates
+locales
+tzdata
+dbus-user-session    # bus D-Bus de sesión gestionado por systemd --user
+polkitd              # autorizaciones del escritorio (lxqt-policykit)
+network-manager      # red
+apparmor             # perfiles de confinamiento (ADR 0005)
