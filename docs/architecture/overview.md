@@ -23,8 +23,10 @@ flowchart TB
   end
 
   subgraph C4["4. AI Runtime"]
-    ollama["Ollama"]
-    llama["llama.cpp"]
+    llama["llama.cpp (por defecto)"]
+    ollama["Ollama (opcional)"]
+    vllm["vLLM (opcional)"]
+    localai["LocalAI (opcional)"]
     cloud["Proveedores cloud (BYOK)"]
     models["AI Model Manager"]
   end
@@ -52,9 +54,12 @@ flowchart TB
   gateway --> router
   router --> policy
   router --> hw
-  router --> ollama
   router --> llama
+  router --> ollama
+  router --> vllm
+  router --> localai
   router -- "solo con autorización" --> cloud
+  models --> llama
   models --> ollama
   agentmgr --> gateway
   agentmgr --> perms --> sandbox
@@ -101,7 +106,7 @@ Las carpetas de cada servicio existen en [`services/`](../../services/). La espe
 | Apps y shell → AI Gateway | HTTP sobre socket Unix; WebSocket para streaming y eventos | API compatible con OpenAI (chat, modelos, herramientas) | Token local con los permisos del usuario |
 | Entre servicios propios | Socket Unix | HTTP/JSON interno, versionado | Credenciales del socket (usuario del proceso) y permisos del archivo |
 | Servicios ↔ escritorio | D-Bus de sesión | Interfaces propias, se definen en el Sprint 11 | Política de D-Bus |
-| Router → Ollama / llama.cpp | HTTP en `127.0.0.1` o socket Unix | API propia de cada runtime, detrás de un adaptador | Local; nunca expuesto a la red |
+| Router → llama.cpp / Ollama / vLLM / LocalAI | HTTP en `127.0.0.1` o socket Unix | API propia de cada runtime, detrás de un adaptador | Local; nunca expuesto a la red |
 | Router → nube | HTTPS con TLS verificado | API de cada proveedor, detrás de un adaptador | Clave BYOK leída del llavero del sistema |
 | Agentes → herramientas | Execution Engine en sandbox; MCP para herramientas externas | JSON-RPC (MCP) o llamada interna | Permiso concedido en el Permission Manager |
 | systemd → servicios | Unidades systemd | — | Usuario propio, `NoNewPrivileges`, `ProtectSystem=strict` |
@@ -119,7 +124,7 @@ Reglas que todos los contratos cumplen ([ADR 0005](../decisions/0005-seguridad-p
 1. El usuario escribe en el AI Assistant.
 2. El shell envía la solicitud al AI Gateway por el socket Unix, con su token local.
 3. El router decide dónde procesarla según privacidad, hardware (`ai-hardware`), preferencias y disponibilidad. Si iría a la nube con datos locales, pide autorización primero.
-4. El adaptador del runtime elegido (Ollama, llama.cpp o un proveedor) genera la respuesta, que vuelve por WebSocket en streaming.
+4. El adaptador del runtime elegido (llama.cpp, Ollama, vLLM, LocalAI o un proveedor) genera la respuesta, que vuelve por WebSocket en streaming.
 5. Si hacen falta herramientas, el gateway delega en `ai-agentd`, que pide permiso, ejecuta en sandbox y registra todo en el Audit Log.
 6. Si la consulta usa documentos, `ai-indexer` devuelve fragmentos con su fuente para que la respuesta los cite.
 

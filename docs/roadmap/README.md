@@ -8,10 +8,10 @@
 | 1 | 3–4 | 0. Plataforma Linux | Base Ubuntu + LXQt + labwc + Wayland | Sesión Wayland estable en una VM |
 | 2 | 5–6 | 0. Plataforma Linux | Escritorio y hardware | Sesión prolongada sin fallas críticas |
 | 3 | 7–8 | 0. Plataforma Linux | ISO e instalación (H1) | Instalar desde la ISO en una VM limpia sin intervención |
-| 4 | 9–10 | 1. AI Core | AI Gateway | Streaming desde la API local con proveedor de prueba |
-| 5 | 11–12 | 1. AI Core | Integración de Ollama (H2) | Conversar con un modelo local sin Internet, también sin GPU |
+| 4 | 9–10 | 1. AI Core | AI Gateway con interfaz común de motores | Streaming desde la API local con proveedor de prueba |
+| 5 | 11–12 | 1. AI Core | Motores locales: llama.cpp por defecto y Ollama (H2) | Conversar con un modelo local sin Internet, también sin GPU |
 | 6 | 13–14 | 1. AI Core | Proveedores cloud y AI Router (H3) | Cambiar local/cloud sin modificar el cliente |
-| 7 | 15–16 | 1. AI Core | Model Manager y `ai-hardware` (H4) | Mostrar modelos compatibles con el hardware |
+| 7 | 15–16 | 1. AI Core | Model Manager, `ai-hardware` y elección de motor (H4) | Mostrar modelos y motores compatibles con el hardware, y actualizarlos |
 | 8 | 17–18 | 2. AI Desktop | Arquitectura de AI Desktop (Tauri + React) | Abrir AI Desktop desde LXQt y conectar al AI Core |
 | 9 | 19–20 | 2. AI Desktop | AI Assistant (H5) | Conversar con modelos locales y cloud desde la interfaz |
 | 10 | 21–22 | 2. AI Desktop | AI Launcher y AI Search | Abrir apps y encontrar archivos desde una búsqueda |
@@ -23,9 +23,11 @@
 | 16 | 33–34 | 4. Memoria | AI Memory | Consultar, modificar y borrar la memoria |
 | 17 | 35–36 | 4. Memoria | AI Indexer y RAG (H10) | Respuestas con referencias verificables |
 | 18 | 37–38 | 5. Lanzamiento | Integración general | Todo lo P0 funciona junto en instalación limpia |
-| 19 | 39–40 | 5. Lanzamiento | Beta (H11) | Un usuario externo instala, usa y actualiza |
+| 19 | 39–40 | 5. Lanzamiento | Beta y `nuxai update` (H11) | Un usuario externo instala, usa y actualiza |
 
 Fase 6 (orientativa): S20 estabilización · S21 hardware · S22 voz · S23 agentes avanzados · S24 integraciones · S25 canal estable y rollback · S26 UX · S27 Community · S28 Pro · S29 Enterprise · S30 lanzamiento comercial.
+
+Motores locales: llama.cpp por defecto; Ollama, vLLM y LocalAI opcionales desde el Hub; todo actualizable con `nuxai update` ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)). Los adaptadores de vLLM y LocalAI se suman entre los Sprints 7 y 11.
 
 ## Seguridad en cada fase
 
