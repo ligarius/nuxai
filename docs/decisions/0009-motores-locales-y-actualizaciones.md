@@ -1,6 +1,6 @@
 # ADR 0009: Varios motores de modelos locales a elección y todo actualizable
 
-- Estado: propuesto
+- Estado: aceptado
 - Fecha: 2026-12-10
 - Reemplaza: ADR 0004 (Ollama como runtime local inicial)
 
