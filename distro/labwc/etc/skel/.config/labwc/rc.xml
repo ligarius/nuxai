@@ -37,8 +37,8 @@
 
   <!-- <font><theme> can be defined without an attribute to set all places -->
   <theme>
-    <name>Vent</name>
-    <icon>breeze</icon>
+    <name>Vent-dark</name>
+    <icon>Papirus-Dark</icon>
     <fallbackAppIcon>labwc</fallbackAppIcon>
     <titlebar>
       <layout>icon:iconify,max,close</layout>

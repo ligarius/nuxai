@@ -8,3 +8,13 @@ window.inactive.shadow.color: #00000080
 
 # Overlay color when window touches screen borders
 snapping.overlay.edge.bg.color: #9ba3a150
+
+# Nuxai, tema "Noche" (Sprint 2). Claves de labwc-theme(5) 0.9.3.
+window.active.title.bg.color: #111A2B
+window.inactive.title.bg.color: #0B1220
+window.active.label.text.color: #E6EDF7
+window.inactive.label.text.color: #94A3B8
+window.active.border.color: #26344D
+window.inactive.border.color: #1F2A3F
+window.active.button.unpressed.image.color: #E6EDF7
+window.inactive.button.unpressed.image.color: #94A3B8

@@ -4,11 +4,11 @@
 
 | Archivo | Origen | Cambios de Nuxai |
 | --- | --- | --- |
-| `rc.xml` | lxqt-wayland-session 0.3.1 | ninguno |
+| `rc.xml` | lxqt-wayland-session 0.3.1 | tema `Vent-dark` e iconos `Papirus-Dark` |
 | `menu.xml` | lxqt-wayland-session 0.3.1 | ninguno |
 | `environment` | lxqt-wayland-session 0.3.1 | ninguno |
-| `themerc-override` | lxqt-wayland-session 0.3.1 | ninguno |
-| `autostart` | lxqt-wayland-session 0.3.1 | bloqueo por inactividad y antes de suspender |
+| `themerc-override` | lxqt-wayland-session 0.3.1 | colores del tema "Noche" |
+| `autostart` | lxqt-wayland-session 0.3.1 | fondo de Nuxai; bloqueo por inactividad y antes de suspender |
 
 Los usuarios que ya existían conservan su `~/.config/labwc/`. Para tomar la versión nueva: `cp -r /etc/skel/.config/labwc ~/.config/`.
 

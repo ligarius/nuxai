@@ -13,6 +13,9 @@ lxqt-powermanagement
 lxqt-themes
 qt6-wayland            # sin él las apps Qt 6 caen a xcb sobre Xwayland
 
+# Apariencia "Noche" (Sprint 2): lxqt.conf pide Papirus-Dark
+papirus-icon-theme
+
 # Herramientas que usa la configuración de labwc de LXQt
 swaybg                 # fondo de escritorio
 swayidle               # inactividad: bloqueo y apagado de pantallas

@@ -6,7 +6,8 @@
 # 1. Descarga la imagen cloud mínima oficial de Ubuntu 26.04 y verifica la
 #    firma de SHA256SUMS con el llavero ubuntu-cloudimage-keyring.
 # 2. Crea un disco nuevo encima de esa imagen y una semilla cloud-init con
-#    las listas de distro/packages/ y la configuración de distro/*/etc.
+#    las listas de distro/packages/ y los archivos de distro/*/etc y
+#    distro/*/usr/share.
 # 3. Arranca la VM: el primer arranque instala el escritorio y reinicia en
 #    la pantalla de inicio (SDDM, ADR 0010 propuesto).
 #
@@ -86,12 +87,13 @@ generar_semilla() {
     echo "  - openssh-server"
     paquetes "$raiz/distro/packages/base.list" "$raiz/distro/packages/escritorio.list" | sed 's/^/  - /'
     echo "write_files:"
-    local dir archivo relativo
-    for dir in "$raiz"/distro/*/etc; do
+    local dir archivo relativo prefijo
+    for dir in "$raiz"/distro/*/etc "$raiz"/distro/*/usr/share; do
       [ -d "$dir" ] || continue
+      prefijo="${dir#"$raiz"/distro/*/}"   # etc o usr/share
       while IFS= read -r -d '' archivo; do
         relativo="${archivo#"$dir"/}"
-        echo "  - path: /etc/$relativo"
+        echo "  - path: /$prefijo/$relativo"
         echo "    owner: root:root"
         echo "    permissions: '0644'"
         echo "    encoding: b64"
