@@ -52,7 +52,7 @@ AI-Native · Local-first · Cloud-ready · Privacidad · Seguridad · Modularida
 
 ## Contribuir
 
-Lee [CONTRIBUTING.md](CONTRIBUTING.md) y [AGENTS.md](AGENTS.md). Las decisiones técnicas están en [`docs/decisions/`](docs/decisions/).
+Lee [CONTRIBUTING.md](CONTRIBUTING.md) y [CLAUDE.md](CLAUDE.md). Las decisiones técnicas están en [`docs/decisions/`](docs/decisions/).
 
 ---
 

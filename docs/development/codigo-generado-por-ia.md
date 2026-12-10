@@ -1,6 +1,6 @@
 # Código generado por IA: cómo evitamos alucinaciones
 
-En Nuxai gran parte del código lo escriben agentes (Codex, Claude Code y otros). Un agente puede inventar una función, una librería, una opción de un comando o un resultado de prueba. Por eso ningún cambio se acepta porque "parece correcto": se acepta porque pasó por estas capas, y cada una atrapa lo que la anterior dejó pasar.
+En Nuxai gran parte del código lo escribe Claude Code. Un agente puede inventar una función, una librería, una opción de un comando o un resultado de prueba. Por eso ningún cambio se acepta porque "parece correcto": se acepta porque pasó por estas capas, y cada una atrapa lo que la anterior dejó pasar.
 
 ## Capa 1. Tarea bien definida antes de escribir código
 
@@ -8,7 +8,7 @@ Cada tarea usa la plantilla [Tarea](../../.github/ISSUE_TEMPLATE/tarea.md) e ind
 
 ## Capa 2. Reglas para el agente
 
-Las reglas viven en [AGENTS.md](../../AGENTS.md). Las más importantes contra alucinaciones:
+Las reglas viven en [CLAUDE.md](../../CLAUDE.md). Las más importantes contra alucinaciones:
 
 - Antes de usar una API, librería o comando, comprobar que existe leyendo el código del repo o la documentación oficial de la versión que usamos.
 - No inventar resultados: solo se escribe "las pruebas pasan" si se ejecutaron, y se pega la salida.
@@ -44,7 +44,7 @@ Las alucinaciones de paquetes son un riesgo de seguridad: alguien puede registra
 
 ## Capa 5. Revisión independiente
 
-- El agente que escribió el código no lo aprueba. Lo revisa otra persona o, al menos, otro agente con instrucciones de buscar errores, más una persona antes de fusionar.
+- El agente que escribió el código no lo aprueba. Lo revisa una sesión distinta de Claude Code con la skill `revision-seguridad` y, antes de fusionar, una persona.
 - La rama `main` está protegida: requiere CI en verde y una aprobación humana.
 - Los cambios en seguridad, permisos, agentes o arranque del sistema requieren revisión de un mantenedor con conocimiento de seguridad.
 
@@ -54,4 +54,4 @@ Desde el Sprint 3, cada ISO se arranca e instala en QEMU de forma automática. U
 
 ## Capa 7. Aprender de los errores
 
-Cuando un error llega a `main`, se agrega una prueba que lo reproduce y, si fue un patrón de alucinación, una regla nueva en `AGENTS.md`.
+Cuando un error llega a `main`, se agrega una prueba que lo reproduce y, si fue un patrón de alucinación, una regla nueva en `CLAUDE.md`.

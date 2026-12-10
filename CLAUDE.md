@@ -1,4 +1,6 @@
-# Reglas para agentes de código (Codex, Claude Code y otros)
+# Reglas para Claude Code en Nuxai
+
+El desarrollo de Nuxai se hace con Claude Code. Este archivo se carga en cada sesión; las personas que contribuyen también lo siguen.
 
 1. La especificación maestra y los ADR en `docs/decisions/` mandan. No tomes decisiones de arquitectura que los contradigan; si hace falta cambiar algo, propone un ADR nuevo.
 2. Trabaja en tareas pequeñas. Cada tarea debe indicar: objetivo, alcance, archivos afectados, requisitos técnicos, criterios de aceptación, pruebas y resultado esperado.
@@ -16,8 +18,8 @@ Más detalle en [docs/development/codigo-generado-por-ia.md](docs/development/co
 
 ## Skills del proyecto
 
-Están en `.agents/skills/` (Codex) y enlazadas en `.claude/skills/` (Claude Code). Úsalas cuando apliquen:
+Están en `.claude/skills/` y Claude Code las carga solo. También se pueden llamar con `/iso-qemu`, `/revision-seguridad` y `/nueva-tarea-adr`. Úsalas cuando apliquen:
 
-- [`iso-qemu`](.agents/skills/iso-qemu/SKILL.md): construir la ISO y probar que arranca en QEMU con un comando.
-- [`revision-seguridad`](.agents/skills/revision-seguridad/SKILL.md): revisar cada PR contra el modelo de amenazas. Obligatoria antes de aprobar.
-- [`nueva-tarea-adr`](.agents/skills/nueva-tarea-adr/SKILL.md): crear una tarea o un ADR con la plantilla.
+- [`iso-qemu`](.claude/skills/iso-qemu/SKILL.md): construir la ISO y probar que arranca en QEMU con un comando.
+- [`revision-seguridad`](.claude/skills/revision-seguridad/SKILL.md): revisar cada PR contra el modelo de amenazas. Obligatoria antes de aprobar.
+- [`nueva-tarea-adr`](.claude/skills/nueva-tarea-adr/SKILL.md): crear una tarea o un ADR con la plantilla.

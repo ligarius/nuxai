@@ -44,7 +44,7 @@ La seguridad no espera al Sprint 14 (ADR 0005). Cada fase cierra con su puerta:
 
 1. **Especificación:** qué se construye y qué queda fuera.
 2. **Diseño técnico:** componentes, interfaces, dependencias y decisiones (ADR si corresponde).
-3. **Implementación:** tareas pequeñas con Codex (formato en `AGENTS.md`).
+3. **Implementación:** tareas pequeñas con Claude Code (reglas en `CLAUDE.md`).
 4. **Validación:** pruebas automáticas y manuales.
 5. **Cierre:** documentación, resultados, errores conocidos y aprobación.
 
