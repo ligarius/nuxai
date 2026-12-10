@@ -255,6 +255,13 @@ sleep 10
 
 # Las comprobaciones corren dentro de la VM, como el usuario, sin sudo.
 fallos=0
+# Servicios esenciales (#31), con la sesión gráfica abierta. El SSH de esta
+# VM de desarrollo es el único puerto extra permitido.
+ssh_vm 'cat > /tmp/servicios.list' <"$raiz/distro/base/servicios.list"
+if ! ssh_vm 'NUXAI_ESCUCHA_EXTRA="tcp/22" bash -s -- /tmp/servicios.list' \
+  <"$raiz/tests/integration/servicios-base.sh"; then
+  fallos=1
+fi
 if ssh_vm 'bash -s' <<'DENTRO'; then :; else fallos=1; fi
 set -u
 f=0

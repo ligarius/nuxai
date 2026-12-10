@@ -38,6 +38,7 @@ En la pantalla de inicio, elige la sesión "LXQt (Wayland)" y entra con el usuar
 `--prueba` arranca sin ventana con inicio de sesión automático en "LXQt (Wayland)", espera a que termine cloud-init y al reinicio, y comprueba por SSH, como el usuario `nuxai` y sin sudo:
 
 - `sddm` activo;
+- los servicios esenciales de [`distro/base/servicios.list`](../../distro/base/servicios.list) ([#31](https://github.com/ligarius/nuxai/issues/31)) con [`tests/integration/servicios-base.sh`](../../tests/integration/servicios-base.sh): NetworkManager, AppArmor, SDDM, PipeWire, WirePlumber y el portal activos, y nada escuchando fuera de loopback salvo el SSH de esta VM;
 - `labwc`, `lxqt-session` y `lxqt-panel` corriendo como `nuxai`;
 - la sesión de logind es de tipo `wayland` y la sesión tiene `XDG_SESSION_TYPE=wayland`;
 - el panel no usa el plugin Qt `xcb`;
