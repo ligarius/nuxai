@@ -1,0 +1,30 @@
+# Servicios esenciales del sistema base de Nuxai (issue #31).
+# Los comprueba tests/integration/servicios-base.sh dentro de la VM.
+#
+#   sistema <unidad>          debe estar activa en systemd del sistema
+#   usuario <unidad>          debe estar activa en el systemd --user de la sesión
+#   escucha <tcp|udp> <puerto>  único puerto que puede escuchar fuera de loopback
+#
+# Fuera de loopback solo escucha el cliente DHCP: ningún servicio de Nuxai
+# abre puertos en la red.
+
+# Red
+sistema NetworkManager.service
+
+# Seguridad (ADR 0005)
+sistema apparmor.service
+
+# Gestor de sesión (ADR 0010)
+sistema sddm.service
+
+# Audio en la sesión de usuario
+usuario pipewire.service
+usuario pipewire-pulse.service
+usuario wireplumber.service
+
+# Portales (capturas, selector de archivos, apps en sandbox)
+usuario xdg-desktop-portal.service
+
+# Red: cliente DHCP (recibe las respuestas del servidor DHCP en el puerto 68;
+# no es un servicio que acepte conexiones).
+escucha udp 68
