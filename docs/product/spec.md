@@ -48,11 +48,11 @@ Nuxai debe funcionar sin GPU. Con GPU, debe acelerar: la capa de cómputo (kerne
 | B. Asistente | Chat con streaming, historial, modelo local, proveedor cloud, selector de proveedor y modelo, atajo de teclado |
 | C. Model Manager | Un motor local: llama.cpp con backend según hardware ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)); descargar con suma verificada, actualizar y eliminar modelos en una caché única compartida entre apps, ver licencia y espacio de cada modelo ([ADR 0013](../decisions/0013-cache-unica-de-modelos.md)), detectar RAM y GPU, elegir modelo |
 | D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar archivos sobre el mismo índice (AI Search), mostrar fuentes |
-| E. System Agent | Consultar hardware y procesos, diagnóstico básico, comandos permitidos, autorización, registro |
-| F. IA implícita | Dictado (STT) y lectura en voz alta (TTS) locales por el gateway, sin red, con permiso de micrófono y desactivables |
+| E. System Agent | Consultar hardware y procesos y diagnóstico básico, con herramientas de solo lectura, autorización y registro ([ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)); las acciones llegan en la fase 6 |
+| F. IA implícita | Dictado (STT), lectura en voz alta (TTS) y OCR locales por el gateway, sin red, con permiso de micrófono y desactivables |
 | G. Privacidad de red | Modo offline estricto y aviso de uso de la nube ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 
-**P1, después del MVP (fase 6)**: motores Ollama, vLLM y LocalAI; Hub de herramientas con catálogo firmado y CLIs de IA; canales `stable`/`testing` de `nuxai update`; voz avanzada; NPU y más GPUs; más formatos y proveedores; automatizaciones y agentes especializados. Las herramientas MCP autorizadas entran en la beta (Sprint 13).
+**P1, después del MVP (fase 6)**: motores Ollama, vLLM y LocalAI; Hub de herramientas con catálogo firmado y CLIs de IA; canales `stable`/`testing` de `nuxai update`; voz avanzada; NPU, HIP/ROCm, driver NVIDIA propietario y más GPUs; System Agent con acciones y agentes con escritura y ejecución; más formatos y proveedores; automatizaciones y agentes especializados. Las herramientas MCP autorizadas de solo lectura entran en la beta (Sprint 15).
 
 **Fuera del MVP**: generación de imágenes y video, marketplace de agentes, sincronización multidispositivo, cuenta de usuario propia, administración empresarial avanzada, ARM64 y agentes autónomos de larga duración.
 
@@ -61,10 +61,10 @@ Nuxai debe funcionar sin GPU. Con GPU, debe acelerar: la capa de cómputo (kerne
 - ISO instalable que arranca en hardware x86-64 validado.
 - Sesión LXQt sobre Wayland y labwc, con Internet.
 - Asistente con inferencia local (llama.cpp, acelerada en GPU en el hardware validado) y un proveedor cloud; gestión básica de modelos con caché única.
-- Dictado y lectura en voz alta locales.
+- Dictado, lectura en voz alta y OCR locales.
 - Modo offline estricto y prueba de egreso en verde.
 - Indexación de documentos y respuestas con referencias.
-- Agente con herramientas autorizadas, confirmación de operaciones sensibles y registro.
+- Agente con herramientas autorizadas de solo lectura, permisos por herramienta y registro.
 - Actualización de sistema, motor y modelos, y recuperación, probadas.
 - ISO reproducible y firmada con llave en hardware.
 - Secure Boot y cifrado de disco activados por defecto.

@@ -3,6 +3,7 @@
 - Estado: propuesto
 - Fecha: 2026-12-10
 - Ajusta: ADR 0009 (motores locales a elección y todo actualizable)
+- Ajustado por: [ADR 0016](0016-ia-implicita-antes-que-agentes.md) (aceptado): OCR en la beta, índice y búsqueda antes que los agentes, agentes de solo lectura en la beta y aceleración con CPU + Vulkan
 
 ## Contexto
 
@@ -16,10 +17,12 @@ La beta pública (Sprint 19, H11) incluye:
 |---|---|
 | Un motor local: llama.cpp, con backend según hardware ([ADR 0011](0011-capa-de-computo-y-drivers.md)) | Adaptador de Ollama (S22) |
 | Un proveedor cloud con BYOK | vLLM y LocalAI (S23) |
-| IA implícita: dictado (STT) y lectura en voz alta (TTS) locales (S10) | Voz avanzada (S22) |
+| IA implícita: dictado (STT), lectura en voz alta (TTS) y OCR locales (S10) | Voz avanzada (S22) |
 | `nuxai update` para sistema, motor y modelos, con vuelta atrás | Canales `stable`/`testing` y rollback completo (S25) |
-| Herramientas MCP autorizadas con manifiesto estático (S13) | Hub de herramientas y CLIs con catálogo firmado (S23) |
-| Launcher de LXQt; AI Search sobre el índice (S17) | NPU y más GPUs (S21) |
+| Herramientas MCP autorizadas de solo lectura con manifiesto estático (S15) | Hub de herramientas y CLIs con catálogo firmado (S23) |
+| Launcher de LXQt; AI Search sobre el índice (S12) | NPU, HIP/ROCm, driver NVIDIA propietario y más GPUs (S21) |
+| Agentes de solo lectura con registro (S14–S16) | System Agent con acciones, escritura y ejecución (S24) |
+| Aceleración con CPU y Vulkan | |
 
 Lo que sigue vigente del ADR 0009:
 

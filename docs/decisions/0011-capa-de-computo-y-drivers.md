@@ -2,6 +2,7 @@
 
 - Estado: propuesto (borrador; se completa y se decide en el Sprint 2, #48)
 - Fecha: 2026-12-10
+- Acotado por: [ADR 0016](0016-ia-implicita-antes-que-agentes.md) (aceptado): la beta acelera solo con CPU y Vulkan; HIP/ROCm y el driver NVIDIA propietario pasan al Sprint 21. Este ADR decide los detalles dentro de ese límite.
 
 ## Contexto
 

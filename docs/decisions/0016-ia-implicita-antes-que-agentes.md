@@ -1,9 +1,9 @@
 # ADR 0016: IA implícita antes que agentes y recorte para un equipo de una persona
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-10, Liga)
 - Fecha: 2026-12-10
 - Issue: #62
-- Ajusta, si se acepta: [ADR 0012](0012-alcance-de-la-beta.md) (propuesto) y el [roadmap](../roadmap/README.md)
+- Ajusta: [ADR 0012](0012-alcance-de-la-beta.md), [ADR 0011](0011-capa-de-computo-y-drivers.md) y el [roadmap](../roadmap/README.md), que ya reflejan esta decisión
 
 ## Contexto
 

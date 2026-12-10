@@ -68,3 +68,4 @@ Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor p
 | Firma de releases con llave en hardware desde el Sprint 3 | Antes, la primera ISO se habría publicado sin un proceso de firma definido | La ISO del Sprint 3 se firma con llave en hardware; queda en la puerta de la fase 0 |
 | Rollback probado antes de la ISO | Una actualización rota sin vuelta atrás deja el equipo inservible (sistema no inmutable, ADR 0003) | Prueba de rollback en QEMU (#54) en la puerta de la fase 0 |
 | Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
+| Agentes de solo lectura en la beta y CPU + Vulkan (ADR 0016) | Sin escritura ni ejecución de agentes en la beta; sin drivers NVIDIA propietarios ni ROCm en la base de confianza de la beta | La puerta de la fase 3 se aplica a herramientas de lectura; escritura, ejecución, NVIDIA y ROCm se analizan al entrar en la fase 6 |

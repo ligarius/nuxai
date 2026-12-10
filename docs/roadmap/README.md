@@ -2,7 +2,7 @@
 
 20 sprints de dos semanas (40 semanas, ~10 meses) hasta una beta pública, y luego 11 sprints de producto comercial. Es una estimación de planificación, no un compromiso de fecha. Seguimiento en los [hitos de GitHub](https://github.com/ligarius/nuxai/milestones) y en las épicas (etiqueta `epic`).
 
-Esta revisión (2026-12-10, #47) mete la capa de cómputo en la fase 0, adelanta la decisión de sistema de archivos y rollback, reduce el MVP a un motor local y añade la IA implícita (dictado y lectura) antes que los agentes.
+Esta revisión (2026-12-10, #47) mete la capa de cómputo en la fase 0, adelanta la decisión de sistema de archivos y rollback, reduce el MVP a un motor local y añade la IA implícita (dictado y lectura) antes que los agentes. El [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) (aceptado el 2026-12-10) añade el OCR, pone el índice y la búsqueda antes que los agentes, deja los agentes de solo lectura en la beta, acota la aceleración a CPU + Vulkan y reserva un sprint de colchón.
 
 ## Cambios de esta revisión
 
@@ -36,26 +36,26 @@ Los Sprints 0 y 1 se cerraron antes de esta revisión. Lo que la revisión les a
 | --- | --- | --- | --- | --- |
 | 0 | 1–2 | 0. Plataforma Linux | Definición y preparación | Cualquiera clona el repo y reproduce el entorno; especificación maestra en `docs/product/` y estados de ADR coherentes |
 | 1 | 3–4 | 0. Plataforma Linux | Base Ubuntu + LXQt + labwc + Wayland; ADR 0007 | Sesión Wayland estable en una VM; ADR 0007 aceptado y prueba de rollback escrita antes de implementarla |
-| 2 | 5–6 | 0. Plataforma Linux | Escritorio, hardware y capa de cómputo (ADR 0011) | Sesión prolongada sin fallas críticas; firmware, kernel y backend definidos; una prueba en equipo real muestra inferencia acelerada frente a CPU |
+| 2 | 5–6 | 0. Plataforma Linux | Escritorio, hardware y capa de cómputo (ADR 0011) | Sesión prolongada sin fallas críticas; firmware, kernel y backend definidos; una prueba en equipo real muestra inferencia con Vulkan acelerada frente a CPU |
 | 3 | 7–8 | 0. Plataforma Linux | ISO e instalación (H1) | Instalar sin intervención en VM limpia con BIOS y UEFI + Secure Boot + TPM y LUKS2; snapshot antes de actualizar y vuelta atrás probados; ISO reproducible en CI y firmada |
 | 4 | 9–10 | 1. AI Core | AI Gateway con interfaz común de motores | Streaming desde la API local con proveedor de prueba; prueba de egreso en verde; corpus inicial de prompt injection en el CI |
-| 5 | 11–12 | 1. AI Core | llama.cpp por defecto con backend según hardware (H2) | Conversar sin Internet y sin GPU, y con aceleración cuando el equipo la tiene |
+| 5 | 11–12 | 1. AI Core | llama.cpp por defecto con backend según hardware (H2) | Conversar sin Internet y sin GPU, y con aceleración Vulkan cuando el equipo la tiene |
 | 6 | 13–14 | 1. AI Core | Un proveedor cloud y AI Router (H3) | Cambiar local/cloud sin modificar el cliente; el router no envía datos privados sin permiso |
 | 7 | 15–16 | 1. AI Core | Model Manager y `ai-hardware` (H4) | Modelos compatibles con el hardware, descarga con suma verificada, caché única compartida, licencia y espacio visibles, actualizar y borrar |
 | 8 | 17–18 | 2. AI Desktop | Arquitectura de AI Desktop (Tauri + React) | Abrir AI Desktop desde LXQt y conectar al AI Core dentro del presupuesto de RAM |
 | 9 | 19–20 | 2. AI Desktop | AI Assistant (H5) | Conversar con modelo local y cloud desde la interfaz |
-| 10 | 21–22 | 2. AI Desktop | IA implícita: dictado y lectura locales | STT y TTS por el gateway, sin red, con permiso de micrófono y desactivables por el usuario |
+| 10 | 21–22 | 2. AI Desktop | IA implícita: dictado, lectura y OCR locales | STT, TTS y OCR por el gateway, sin red, con permiso de micrófono y desactivables por el usuario |
 | 11 | 23–24 | 2. AI Desktop | Integración del shell (H6) | Funciones de IA accesibles al iniciar; Agent Center, System Monitor, Settings, modo offline estricto y aviso de uso de la nube |
-| 12 | 25–26 | 3. Agentes | Agent Runtime y decisión de sandbox | Tarea con herramientas registradas de solo lectura; ADR de sandbox aceptado |
-| 13 | 27–28 | 3. Agentes | MCP e integraciones (H7) | Usar una herramienta de un servidor MCP autorizado con manifiesto estático de herramientas y registro |
-| 14 | 29–30 | 3. Agentes | Permisos y sandbox (H8) | El agente no sale de sus permisos; todo queda registrado; pruebas de prompt injection en el CI |
-| 15 | 31–32 | 3. Agentes | System Agent (H9) | Consultar el equipo y ejecutar acciones permitidas con confirmación |
-| 16 | 33–34 | 4. Memoria | AI Memory | Consultar, modificar y borrar la memoria; memoria cifrada |
-| 17 | 35–36 | 4. Memoria | AI Indexer, RAG y AI Search (H10) | Respuestas con referencias verificables; búsqueda de archivos sobre el mismo índice; nada se indexa sin permiso |
-| 18 | 37–38 | 5. Lanzamiento | Integración general | Todo lo P0 funciona junto en instalación limpia; matriz de hardware con GPU real ejecutada |
+| 12 | 25–26 | 4. Memoria | AI Indexer, RAG y AI Search (H10) | Respuestas con referencias verificables; búsqueda de archivos sobre el mismo índice; nada se indexa sin permiso |
+| 13 | 27–28 | 4. Memoria | AI Memory | Consultar, modificar y borrar la memoria; memoria cifrada |
+| 14 | 29–30 | 3. Agentes | Agent Runtime y decisión de sandbox | Tarea con herramientas registradas de solo lectura; ADR de sandbox aceptado |
+| 15 | 31–32 | 3. Agentes | MCP e integraciones de solo lectura (H7) | Usar una herramienta de lectura de un servidor MCP autorizado con manifiesto estático de herramientas y registro |
+| 16 | 33–34 | 3. Agentes | Permisos, sandbox y System Agent de consulta (H8, H9) | El agente no sale de sus permisos; consulta el equipo sin modificarlo; todo queda registrado; pruebas de prompt injection en el CI |
+| 17 | 35–36 | 5. Lanzamiento | Integración general | Todo lo P0 funciona junto en instalación limpia |
+| 18 | 37–38 | 5. Lanzamiento | Colchón y endurecimiento | Errores críticos cerrados; matriz de hardware con GPU real ejecutada; auditoría externa sin hallazgos críticos abiertos |
 | 19 | 39–40 | 5. Lanzamiento | Beta y `nuxai update` (H11) | Un usuario externo instala, usa, actualiza sistema, motor y modelos, y vuelve atrás |
 
-Fase 6 (orientativa): S20 estabilización · S21 hardware ampliado (más GPUs y NPU) · S22 adaptador de Ollama y voz avanzada · S23 vLLM y LocalAI, y Hub con catálogo firmado · S24 automatizaciones y agentes avanzados · S25 canales y rollback completo · S26 UX · S27 Community · S28 Pro · S29 Enterprise · S30 lanzamiento comercial.
+Fase 6 (orientativa): S20 estabilización · S21 hardware ampliado (HIP/ROCm, driver NVIDIA propietario, más GPUs y NPU) · S22 adaptador de Ollama y voz avanzada · S23 vLLM y LocalAI, y Hub con catálogo firmado · S24 System Agent con acciones, agentes con escritura y ejecución, automatizaciones · S25 canales y rollback completo · S26 UX · S27 Community · S28 Pro · S29 Enterprise · S30 lanzamiento comercial.
 
 ## Qué se mueve y a dónde
 
@@ -64,7 +64,12 @@ Fase 6 (orientativa): S20 estabilización · S21 hardware ampliado (más GPUs y 
 | Adaptador de Ollama (S5) | S22 |
 | Adaptadores de vLLM y LocalAI (S7–S11) | S23 |
 | Hub de herramientas y CLIs con catálogo firmado (S19) | S23 |
-| AI Launcher y AI Search (S10) | Launcher de LXQt en la beta; AI Search en S17 |
+| AI Launcher y AI Search (S10) | Launcher de LXQt en la beta; AI Search en S12 |
+| Memoria, índice, RAG y AI Search (S16–S17) | S12–S13, antes que los agentes (ADR 0016) |
+| Agent Runtime, MCP y permisos (S12–S14) | S14–S16, solo lectura en la beta (ADR 0016) |
+| System Agent con acciones (S15) | S24 (ADR 0016) |
+| HIP/ROCm y driver NVIDIA propietario (S2) | S21; la beta acelera con CPU y Vulkan (ADR 0016) |
+| OCR (no estaba) | S10 (ADR 0016) |
 | Voz como P1 (S22) | STT y TTS mínimos en S10; voz avanzada en S22 |
 | ADR 0007 de ISO, sistema de archivos y snapshots (S3) | S1 (en la práctica, primera tarea del S3: ver arriba) |
 | APT y releases firmados con llave en hardware (fase 5) | S3 |
@@ -74,16 +79,16 @@ Motores locales: llama.cpp por defecto y único de la beta; Ollama, vLLM y Local
 
 ## Seguridad en cada fase
 
-La seguridad no espera al Sprint 14 (ADR 0005). Cada fase cierra con su puerta:
+La seguridad no espera a los agentes (ADR 0005). Cada fase cierra con su puerta. La fase 4 (memoria) se hace antes que la fase 3 (agentes) por el ADR 0016:
 
 | Fase | Puerta de seguridad |
 | --- | --- |
 | 0 (S0–S3) | Modelo de amenazas; CI con análisis estático, dependencias y secretos; ramas protegidas y 2FA; Secure Boot y LUKS2 en la ISO; política de drivers y firma de módulos decidida; ISO reproducible y firmada con llave en hardware; rollback probado |
 | 1 (S4–S7) | Gateway sin puertos de red, con autenticación local y fuzzing; claves en el llavero; reglas de privacidad del router probadas; prueba de egreso y modo offline; corpus de prompt injection; suma y fuente permitida de cada modelo |
 | 2 (S8–S11) | App Tauri con política de contenido estricta; aviso de uso de la nube; presupuesto de RAM; STT y TTS locales sin red y con permiso explícito de micrófono |
-| 3 (S12–S15) | Antes de S14 los agentes solo leen; escritura y ejecución con sandbox y permisos; manifiesto estático de herramientas MCP y permisos por herramienta; pruebas de prompt injection en el CI |
-| 4 (S16–S17) | Fuzzing de parsers; memoria cifrada; nada se indexa sin permiso |
-| 5 (S18–S19) | AppArmor en todos los servicios; APT firmado con llave en hardware; matriz de hardware real; auditoría externa |
+| 4 (S12–S13) | Fuzzing de parsers; memoria cifrada; nada se indexa sin permiso |
+| 3 (S14–S16) | En la beta los agentes solo leen; sandbox y permisos por herramienta; manifiesto estático de herramientas MCP; pruebas de prompt injection en el CI. Escritura y ejecución en la fase 6 |
+| 5 (S17–S19) | AppArmor en todos los servicios; APT firmado con llave en hardware; matriz de hardware real; auditoría externa |
 
 ## Cómo se trabaja cada sprint
 

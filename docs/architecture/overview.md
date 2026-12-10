@@ -92,10 +92,10 @@ El MVP arranca con **tres procesos** y solo separa otros cuando haya una necesid
 | `ai-core` | Gateway y administración de solicitudes | propio | Rust | 4 |
 | `ai-router` | Selección de modelo y proveedor | dentro de `ai-core` | Rust | 6 |
 | `ai-hardware` | Detección de CPU, RAM, GPU, VRAM y NPU | dentro de `ai-core` | Rust | 7 |
-| `ai-policy` | Políticas y permisos | dentro de `ai-core` | Rust | 4 (base) y 14 (permisos de agentes) |
-| `ai-agentd` | Ejecución de agentes y herramientas | propio | Rust | 12 |
-| `ai-memory` | Historial y memoria | por decidir (ADR en el Sprint 16) | por decidir | 16 |
-| `ai-indexer` | Indexación y recuperación documental | propio | por decidir (ADR en el Sprint 17) | 17 |
+| `ai-policy` | Políticas y permisos | dentro de `ai-core` | Rust | 4 (base) y 16 (permisos de agentes) |
+| `ai-agentd` | Ejecución de agentes y herramientas | propio | Rust | 14 |
+| `ai-memory` | Historial y memoria | por decidir (ADR en el Sprint 13) | por decidir | 13 |
+| `ai-indexer` | Indexación y recuperación documental | propio | por decidir (ADR en el Sprint 12) | 12 |
 
 Las carpetas de cada servicio existen en [`services/`](../../services/). La especificación fija Rust para servicios de sistema y Python para la integración con el ecosistema de IA; el lenguaje de `ai-memory` y `ai-indexer` y la partición exacta se confirman con un ADR cuando empiece su sprint. Los sprints salen del [roadmap](../roadmap/README.md).
 
@@ -133,7 +133,7 @@ Reglas que todos los contratos cumplen ([ADR 0005](../decisions/0005-seguridad-p
 | Tema | Dónde se decide |
 |---|---|
 | Método de construcción de la ISO, sistema de archivos y snapshots | ADR 0007, Sprint 3 |
-| Sandbox de agentes (bubblewrap + seccomp o contenedores) | Sprint 14 |
+| Sandbox de agentes (bubblewrap + seccomp o contenedores) | Sprint 14 (ADR 0016) |
 | Proveedor cloud inicial | Sprint 6 |
 | Arquitectura definitiva del AI Gateway | Sprint 4 |
 | Presupuesto de RAM de Tauri | Sprint 8 |
