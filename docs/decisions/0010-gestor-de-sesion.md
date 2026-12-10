@@ -1,6 +1,6 @@
 # ADR 0010: Gestor de sesión
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-10, Liga)
 - Fecha: 2026-12-10
 - Issue: #30
 
