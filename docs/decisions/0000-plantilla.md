@@ -4,6 +4,9 @@
 - Fecha:
 
 ## Contexto
+
 ## Decisión
+
 ## Consecuencias
+
 ## Alternativas consideradas
