@@ -112,8 +112,8 @@ generar_semilla() {
       echo "    permissions: '0440'"
       echo "    content: |"
       echo "      # Solo para create-dev-vm.sh --prueba: quitar el inicio automático"
-      echo "      # y reiniciar SDDM para comprobar la pantalla de inicio."
-      echo "      $USUARIO ALL=(root) NOPASSWD: /usr/bin/rm -f /etc/sddm.conf.d/90-nuxai-prueba.conf, /usr/bin/systemctl restart sddm.service"
+      echo "      # antes de cerrar sesión y comprobar la pantalla de inicio."
+      echo "      $USUARIO ALL=(root) NOPASSWD: /usr/bin/rm -f /etc/sddm.conf.d/90-nuxai-prueba.conf"
     fi
     echo "runcmd:"
     echo "  # Sin sesión X11: se aparta la entrada de LXQt en X11 con dpkg-divert,"
@@ -283,12 +283,22 @@ fi
 grep -q 'platforms/libqxcb' "/proc/$panel/maps" && falla "el panel usa xcb (X11)" || ok "el panel no usa xcb"
 [ -e /usr/share/xsessions/lxqt.desktop ] && falla "existe la sesión X11 de LXQt" || ok "sin sesión X11 de LXQt"
 pgrep -x Xorg >/dev/null && falla "hay un servidor Xorg" || ok "sin servidor Xorg"
-# Pantalla de inicio (ADR 0010): sin inicio automático, SDDM debe mostrar
-# el greeter en Wayland, con labwc como usuario sddm y sin Xorg.
-# (Cerrar la sesión con loginctl no sirve: SDDM 0.21 lo trata como un fallo
-# de sddm-helper y no vuelve a mostrar el greeter.)
+# Pantalla de inicio (ADR 0010, issue #38): se quita el inicio automático y
+# se cierra la sesión como lo hace el menú de LXQt (método logout de
+# org.lxqt.session). SDDM debe volver a mostrar el greeter en Wayland, con
+# labwc como usuario sddm y sin Xorg. (No se usa loginctl terminate-session:
+# SDDM 0.21 lo trata como un fallo de sddm-helper y no vuelve al greeter.)
 sudo -n /usr/bin/rm -f /etc/sddm.conf.d/90-nuxai-prueba.conf || falla "no se pudo quitar el inicio automático"
-sudo -n /usr/bin/systemctl restart sddm.service || falla "no se pudo reiniciar sddm"
+DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" dbus-send --session \
+  --dest=org.lxqt.session --type=method_call /LXQtSession org.lxqt.session.logout \
+  || falla "no se pudo pedir el cierre de sesión a lxqt-session"
+cerrada=no
+for _ in $(seq 60); do
+  pgrep -u "$USER" -x lxqt-panel >/dev/null || { cerrada=si; break; }
+  sleep 2
+done
+[ "$cerrada" = si ] && ok "la sesión gráfica se cerró" || falla "lxqt-panel sigue corriendo tras cerrar sesión"
+pgrep -u "$USER" -x labwc >/dev/null && falla "labwc del usuario sigue corriendo" || ok "labwc del usuario terminó"
 greeter=""
 for _ in $(seq 60); do
   greeter="$(pgrep -u sddm -f sddm-greeter || true)"
