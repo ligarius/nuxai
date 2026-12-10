@@ -4,13 +4,15 @@
 Dibuja con Pillow a 2x y reduce para suavizar bordes. Salidas en
 distro/branding/usr/share/nuxai/:
   fondos/noche.png  fondo de escritorio, bloqueo y pantalla de inicio (2560x1440)
-  logo.png          marca "N" en turquesa (256x256), para la pantalla de inicio
+  logo.svg          logo 09J "Onda · Puntos", para el menú del panel
+  logo.png          el mismo logo (256x256), para la pantalla de inicio
 
-El logo del menú del panel es logo.svg (a mano, mismo trazo).
+Los dos salen de puntos_logo(), así no se separan (issue #79).
 
 Uso: python3 scripts/build/generar-fondo.py [carpeta-destino]
 Requiere: Pillow (python3-pil en Ubuntu).
 """
+import math
 import sys
 from pathlib import Path
 
@@ -20,6 +22,7 @@ ANCHO, ALTO = 2560, 1440
 ESCALA = 2  # supermuestreo
 FONDO = "#0B1220"
 ACENTO = (0x2D, 0xD4, 0xBF)
+VIOLETA = (0xA7, 0x8B, 0xFA)
 
 
 def cubica(p0, p1, p2, p3, pasos=64):
@@ -65,18 +68,44 @@ def dibujar(salida: Path) -> None:
     img.save(salida, optimize=True)
 
 
+def puntos_logo():
+    """Logo 09J: onda de 21 puntos en una caja de 24 (x, y, radio, color).
+
+    Una onda y media de seno; los puntos crecen hacia el centro. La primera
+    mitad es turquesa y la segunda violeta.
+    """
+    puntos = []
+    for i in range(21):
+        x = round(2.5 + i * 0.95, 2)
+        y = round(12 - 4.5 * math.sin(i / 20 * 3 * math.pi), 2)
+        r = round(0.5 + 0.6 * math.sin(i / 20 * math.pi), 2)
+        puntos.append((x, y, r, ACENTO if i < 10 else VIOLETA))
+    return puntos
+
+
+def hexa(color):
+    return "#%02X%02X%02X" % color
+
+
+def logo_svg(salida: Path) -> None:
+    circulos = "".join(
+        f'<circle cx="{x:g}" cy="{y:g}" r="{r:g}" fill="{hexa(c)}"/>'
+        for x, y, r, c in puntos_logo()
+    )
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+        f'viewBox="0 0 24 24"><title>Nuxai</title>{circulos}</svg>\n'
+    )
+    salida.write_text(svg, encoding="utf-8")
+
+
 def logo(salida: Path, lado: int = 256) -> None:
-    """La "N" de Nuxai: M5 19 V5 L19 19 V5 en una caja de 24, trazo redondo."""
     w = lado * ESCALA
     img = Image.new("RGBA", (w, w), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     k = w / 24
-    grosor = 2.6 * k
-    puntos = [(5 * k, 19 * k), (5 * k, 5 * k), (19 * k, 19 * k), (19 * k, 5 * k)]
-    d.line(puntos, fill=ACENTO + (255,), width=round(grosor), joint="curve")
-    r = grosor / 2
-    for x, y in (puntos[0], puntos[-1]):
-        d.ellipse((x - r, y - r, x + r, y + r), fill=ACENTO + (255,))
+    for x, y, r, c in puntos_logo():
+        d.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=c + (255,))
     img = img.resize((lado, lado), Image.LANCZOS)
     img.save(salida, optimize=True)
 
@@ -85,5 +114,6 @@ if __name__ == "__main__":
     raiz = Path(__file__).resolve().parents[2]
     destino = Path(sys.argv[1]) if len(sys.argv) > 1 else raiz / "distro/branding/usr/share/nuxai"
     dibujar(destino / "fondos/noche.png")
+    logo_svg(destino / "logo.svg")
     logo(destino / "logo.png")
     print(destino)
