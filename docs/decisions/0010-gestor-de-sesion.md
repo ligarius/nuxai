@@ -29,14 +29,16 @@ Datos de SDDM tomados de `sddm --example-config` del paquete de Ubuntu: `Display
 **SDDM con el greeter en Wayland, usando labwc como compositor del greeter** (`DisplayServer=wayland`, `CompositorCommand=labwc`), sin servidor X en la pantalla de inicio.
 
 - Configuración en `distro/sddm/etc/sddm.conf.d/10-nuxai.conf`, aplicada con `distro/aplicar-config.sh`, con la sesión por defecto `lxqt-wayland.desktop`.
-- Se implementa y se prueba en la VM de desarrollo (#2). Esa prueba es la condición para aceptar este ADR: si el greeter no arranca de forma estable con labwc, se prueba `weston --shell=kiosk` (el valor por defecto de SDDM, añade el paquete `weston`) y, si tampoco, se pasa a la alternativa 1 (greetd) con un ADR que reemplace a este.
+- Se implementa y se prueba en la VM de desarrollo (#2). Esa prueba es la condición para aceptar este ADR (primer resultado en Consecuencias): si el greeter no arranca de forma estable con labwc, se prueba `weston --shell=kiosk` (el valor por defecto de SDDM, añade el paquete `weston`) y, si tampoco, se pasa a la alternativa 1 (greetd) con un ADR que reemplace a este.
 - Tema visual del greeter: Sprint 2.
 
 ## Consecuencias
 
 - Es lo que usan LXQt y Lubuntu (`lubuntu-default-settings` trae `/etc/sddm.conf.d/`), con temas en QML y soporte de Qt: encaja con el resto del escritorio.
 - Un solo compositor (labwc) para la pantalla de inicio y la sesión: menos paquetes y menos superficie.
-- Riesgo: el modo Wayland de SDDM está marcado como experimental y `CompositorCommand=labwc` no está documentado por SDDM ni por labwc; no se pudo probar aquí (el entorno no tiene KVM). Por eso el ADR queda en propuesto hasta probarlo en la VM.
+- Riesgo: el modo Wayland de SDDM está marcado como experimental y `CompositorCommand=labwc` no está documentado por SDDM ni por labwc.
+- Prueba (2026-12-10): `scripts/setup/create-dev-vm.sh --prueba` (#2), en emulación TCG sin KVM, arrancó el greeter de SDDM con labwc como usuario `sddm` y sin Xorg, y la sesión LXQt en Wayland con inicio automático. Falta probarlo con KVM, con teclado y ratón reales y en hardware.
+- Comportamiento observado: si la sesión se cierra con `loginctl terminate-session`, SDDM 0.21 lo registra como fallo de `sddm-helper` y no vuelve a mostrar el greeter. Hay que comprobar en el Sprint 2 que cerrar sesión desde LXQt (`lxqt-leave --logout`) sí vuelve a la pantalla de inicio.
 - Seguridad: el demonio `sddm` corre como root (necesita PAM y crear la sesión); el greeter corre como el usuario `sddm`. Sin X11 no hay un servidor X como root en la pantalla de inicio.
 - SDDM está en universe: los parches de seguridad dependen de Ubuntu Pro (ESM Apps) o de reconstruirlo en el APT de Nuxai, igual que el resto del escritorio (ADR 0006).
 - RAM: el greeter y su compositor terminan al iniciar sesión.
