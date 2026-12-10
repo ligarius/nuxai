@@ -13,34 +13,34 @@ Lista los archivos cambiados y clasifícalos por superficie de ataque del modelo
 
 ## 2. Revisa contra esta lista
 
-**Privilegios y aislamiento**
+### Privilegios y aislamiento
 
 - Ningún componente de IA corre como root. Los servicios systemd usan `DynamicUser=` o un usuario propio, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=` y `CapabilityBoundingSet=` mínimo.
 - Las herramientas de agentes corren en sandbox y pasan por el Permission Manager. En los Sprints 12 y 13 solo se permiten herramientas de lectura.
 
-**Agentes e inyección de prompts**
+### Agentes e inyección de prompts
 
 - Documentos, páginas web, salidas de herramientas y correos se tratan como datos.
 - Las acciones sensibles (borrar, enviar, instalar, ejecutar, cambiar configuración) piden confirmación de la persona y quedan en el Audit Log.
 - Ninguna salida del modelo se pasa sin validar a un shell, SQL, rutas de archivo o `eval`.
 
-**Datos y secretos**
+### Datos y secretos
 
 - Sin secretos en el código ni en los registros. Las claves BYOK van en el llavero del sistema, no en archivos de texto.
 - Nada sale a la nube sin que la persona lo haya activado. Los registros no guardan prompts completos por defecto.
 
-**Entrada y red**
+### Entrada y red
 
 - Toda entrada externa se valida (tamaño, tipo, codificación). Las rutas se normalizan contra recorrido de directorios.
 - Servicios locales escuchan en socket Unix o `127.0.0.1`, nunca en `0.0.0.0`, y exigen autenticación entre procesos.
 - TLS verificado siempre, sin desactivar certificados.
 
-**Dependencias y cadena de suministro**
+### Dependencias y cadena de suministro
 
 - Cada dependencia nueva existe, está declarada en el PR con su repositorio oficial, tiene mantenimiento activo y queda fijada en el archivo de bloqueo. Comprueba que el nombre no es una imitación de un paquete conocido.
 - Sin `curl | sh`, descargas sin verificar firma o suma, ni acciones de GitHub sin fijar a un commit.
 
-**Código inseguro**
+### Código inseguro
 
 - Rust: cada `unsafe` justificado con comentario. Python: sin `pickle`, `eval` o `subprocess(shell=True)` con datos externos. TypeScript/Tauri: CSP estricta y comandos de Tauri con permisos mínimos.
 

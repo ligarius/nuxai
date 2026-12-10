@@ -5,6 +5,8 @@
     // Prosa en español con líneas largas y tablas: no se limita el ancho.
     "MD013": false,
     // Las plantillas de issues y PR no empiezan con un título de nivel 1.
-    "MD041": false
+    "MD041": false,
+    // No se exige alinear las columnas de las tablas.
+    "MD060": false
   }
 }
