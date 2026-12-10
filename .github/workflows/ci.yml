@@ -1,0 +1,51 @@
+# CI base: lint de Markdown y de shell.
+# Todas las acciones van fijadas por SHA; el comentario indica la versión.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  markdown:
+    name: Lint de Markdown
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: "**/*.md"
+
+  shell:
+    name: ShellCheck
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar shellcheck desde Ubuntu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          shellcheck --version
+      - name: Ejecutar shellcheck
+        run: |
+          mapfile -t archivos < <(git ls-files '*.sh')
+          if [ "${#archivos[@]}" -eq 0 ]; then
+            echo "No hay scripts de shell."
+            exit 0
+          fi
+          shellcheck --severity=style "${archivos[@]}"
