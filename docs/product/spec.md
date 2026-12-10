@@ -34,23 +34,25 @@ Recomendaciones dinámicas que calcula `ai-hardware`, no requisitos rígidos. Ar
 
 | Perfil | Equipo | Uso de IA |
 |---|---|---|
-| AI Basic | Solo CPU, desde 8 GB de RAM | Modelos pequeños cuantizados con llama.cpp (por defecto) u Ollama; cloud cuando haga falta |
-| AI Pro | GPU dedicada | Modelos locales de mayor capacidad; también Ollama o LocalAI |
-| AI Workstation | GPU de alta capacidad o varias | Modelos locales avanzados; vLLM recomendado |
+| AI Basic | Solo CPU, desde 8 GB de RAM | Modelos pequeños cuantizados con llama.cpp (backend CPU); cloud cuando haga falta |
+| AI Pro | GPU dedicada | Modelos locales de mayor capacidad con llama.cpp y backend de GPU ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md)); Ollama o LocalAI desde la fase 6 |
+| AI Workstation | GPU de alta capacidad o varias | Modelos locales avanzados con llama.cpp y backend de GPU; vLLM desde la fase 6 |
 
-Nuxai debe funcionar sin GPU.
+Nuxai debe funcionar sin GPU. Con GPU, debe acelerar: la capa de cómputo (kernel, firmware, drivers y backends) se decide en el Sprint 2 (ADR 0011).
 
 ## Alcance del MVP (P0)
 
 | Bloque | Incluye |
 |---|---|
-| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware, actualizaciones de todo (sistema, motores, modelos y CLIs) con `nuxai update`, recuperación validada |
+| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware y de GPU, actualizaciones de sistema, motor y modelos con `nuxai update`, recuperación validada (rollback probado antes de la ISO) |
 | B. Asistente | Chat con streaming, historial, modelo local, proveedor cloud, selector de proveedor y modelo, atajo de teclado |
-| C. Model Manager | Elegir motor (llama.cpp por defecto; Ollama, vLLM o LocalAI desde el Hub), descargar, actualizar y eliminar modelos, detectar RAM y GPU, ver recursos, elegir modelo |
-| D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar, mostrar fuentes |
+| C. Model Manager | Un motor local: llama.cpp con backend según hardware ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)); descargar con suma verificada, actualizar y eliminar modelos en una caché única compartida entre apps, ver licencia y espacio de cada modelo ([ADR 0013](../decisions/0013-cache-unica-de-modelos.md)), detectar RAM y GPU, elegir modelo |
+| D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar archivos sobre el mismo índice (AI Search), mostrar fuentes |
 | E. System Agent | Consultar hardware y procesos, diagnóstico básico, comandos permitidos, autorización, registro |
+| F. IA implícita | Dictado (STT) y lectura en voz alta (TTS) locales por el gateway, sin red, con permiso de micrófono y desactivables |
+| G. Privacidad de red | Modo offline estricto y aviso de uso de la nube ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 
-**P1, después del MVP**: voz, más formatos y proveedores, herramientas MCP, automatizaciones, agentes especializados, CLIs de IA y Hub de herramientas.
+**P1, después del MVP (fase 6)**: motores Ollama, vLLM y LocalAI; Hub de herramientas con catálogo firmado y CLIs de IA; canales `stable`/`testing` de `nuxai update`; voz avanzada; NPU y más GPUs; más formatos y proveedores; automatizaciones y agentes especializados. Las herramientas MCP autorizadas entran en la beta (Sprint 13).
 
 **Fuera del MVP**: generación de imágenes y video, marketplace de agentes, sincronización multidispositivo, cuenta de usuario propia, administración empresarial avanzada, ARM64 y agentes autónomos de larga duración.
 
@@ -58,10 +60,13 @@ Nuxai debe funcionar sin GPU.
 
 - ISO instalable que arranca en hardware x86-64 validado.
 - Sesión LXQt sobre Wayland y labwc, con Internet.
-- Asistente con inferencia local y un proveedor cloud; cambio y gestión básica de modelos.
+- Asistente con inferencia local (llama.cpp, acelerada en GPU en el hardware validado) y un proveedor cloud; gestión básica de modelos con caché única.
+- Dictado y lectura en voz alta locales.
+- Modo offline estricto y prueba de egreso en verde.
 - Indexación de documentos y respuestas con referencias.
 - Agente con herramientas autorizadas, confirmación de operaciones sensibles y registro.
-- Actualización del sistema y recuperación probadas.
+- Actualización de sistema, motor y modelos, y recuperación, probadas.
+- ISO reproducible y firmada con llave en hardware.
 - Secure Boot y cifrado de disco activados por defecto.
 - Todos los servicios Nuxai sin root, con perfil AppArmor y sandbox de systemd.
 - Pruebas de prompt injection y fuzzing pasando en el CI.
@@ -70,7 +75,7 @@ Nuxai debe funcionar sin GPU.
 
 ## Modelo de proyecto
 
-Community (núcleo abierto) + Pro + Enterprise. Qué es abierto y qué no se decide en el ADR 0008 (issue #9) antes de aceptar contribuciones externas. El desarrollo asistido se hace solo con Claude Code ([CLAUDE.md](../../CLAUDE.md)).
+Community (núcleo abierto) + Pro + Enterprise. El núcleo es GPL-3.0 ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la Fase 6. El desarrollo asistido se hace solo con Claude Code ([CLAUDE.md](../../CLAUDE.md)).
 
 ## Dónde seguir
 
