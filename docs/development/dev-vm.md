@@ -17,7 +17,7 @@ scripts/setup/create-dev-vm.sh --prueba       # prueba automática (ver abajo)
 Qué hace:
 
 1. Descarga `SHA256SUMS` y su firma de <https://cloud-images.ubuntu.com/minimal/releases/resolute/release/>, verifica la firma con `/usr/share/keyrings/ubuntu-cloudimage-keyring.gpg` y descarga la imagen `ubuntu-26.04-minimal-cloudimg-amd64.img` solo si su suma no coincide.
-2. Crea un disco nuevo de 30 GB encima de la imagen, una clave SSH y una contraseña aleatoria, y una semilla cloud-init con las listas de `distro/packages/`, el paquete `sddm` y los archivos de `distro/*/etc`.
+2. Crea un disco nuevo de 30 GB encima de la imagen, una clave SSH y una contraseña aleatoria, y una semilla cloud-init con las listas de `distro/packages/` y los archivos de `distro/*/etc`.
 3. Arranca QEMU. En el primer arranque cloud-init instala el escritorio, aparta la sesión X11 de LXQt (`dpkg-divert`), activa SDDM y reinicia en la pantalla de inicio.
 
 Todo queda en `~/.cache/nuxai/vm/` (variable `NUXAI_VM_DIR`):
@@ -52,4 +52,4 @@ La semilla cloud-init se prueba aparte, sin VM, en el CI: `tests/unit/semilla-cl
 
 ## Gestor de sesión
 
-SDDM con el greeter en Wayland y labwc como compositor es la propuesta del [ADR 0010](../decisions/0010-gestor-de-sesion.md) ([#30](https://github.com/ligarius/nuxai/issues/30)). Esta VM es la prueba que decide si se acepta.
+SDDM con el greeter en Wayland y labwc como compositor, según el [ADR 0010](../decisions/0010-gestor-de-sesion.md) (aceptado). `--prueba` lo comprueba en cada ejecución.

@@ -85,7 +85,6 @@ generar_semilla() {
     echo "packages:"
     echo "  - openssh-server"
     paquetes "$raiz/distro/packages/base.list" "$raiz/distro/packages/escritorio.list" | sed 's/^/  - /'
-    echo "  - sddm"
     echo "write_files:"
     local dir archivo relativo
     for dir in "$raiz"/distro/*/etc; do

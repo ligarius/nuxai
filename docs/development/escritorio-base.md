@@ -14,7 +14,7 @@ Se instalan con `--no-install-recommends`, así que todo lo necesario está escr
 - `lxqt-core`: `lxqt-wayland-session` no depende del panel ni del resto de módulos; sin él la sesión arranca vacía.
 - `qt6-wayland`: sin él las apps Qt 6 (panel incluido) corren en X11 sobre Xwayland y el panel usa el backend `xcb`.
 
-El gestor de sesión (pantalla de inicio) se decide en el ADR 0010 ([#30](https://github.com/ligarius/nuxai/issues/30)) y todavía no está en las listas.
+El gestor de sesión es SDDM con el greeter en Wayland ([ADR 0010](../decisions/0010-gestor-de-sesion.md)), en `escritorio.list`.
 
 ## Configuración
 
@@ -28,7 +28,7 @@ sudo distro/aplicar-config.sh /mnt/raiz  # sobre otra raíz
 Contiene:
 
 - `/etc/xdg/lxqt/session.conf`: la configuración por defecto de `lxqt-session` 2.3.0 con `compositor=labwc`. `startlxqtwayland` busca esa clave en `XDG_CONFIG_DIRS`; si no la encuentra, abre un asistente para elegir compositor en vez del escritorio. Cada usuario puede cambiarla en `~/.config/lxqt/session.conf`.
-- `/etc/sddm.conf.d/10-nuxai.conf`: greeter de SDDM en Wayland con labwc (propuesta del ADR 0010, se prueba en la [VM de desarrollo](dev-vm.md)).
+- `/etc/sddm.conf.d/10-nuxai.conf`: greeter de SDDM en Wayland con labwc (ADR 0010, probado en la [VM de desarrollo](dev-vm.md)).
 
 La sesión se inicia con `startlxqtwayland` (entrada "LXQt (Wayland)" en `/usr/share/wayland-sessions/lxqt-wayland.desktop`). Al primer inicio copia la configuración de labwc de LXQt a `~/.config/labwc/`.
 
