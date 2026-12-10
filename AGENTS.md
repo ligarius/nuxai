@@ -13,3 +13,11 @@
 11. Usa la plantilla de PR y marca solo lo que de verdad verificaste. El autor de un cambio no lo aprueba.
 
 Más detalle en [docs/development/codigo-generado-por-ia.md](docs/development/codigo-generado-por-ia.md).
+
+## Skills del proyecto
+
+Están en `.agents/skills/` (Codex) y enlazadas en `.claude/skills/` (Claude Code). Úsalas cuando apliquen:
+
+- [`iso-qemu`](.agents/skills/iso-qemu/SKILL.md): construir la ISO y probar que arranca en QEMU con un comando.
+- [`revision-seguridad`](.agents/skills/revision-seguridad/SKILL.md): revisar cada PR contra el modelo de amenazas. Obligatoria antes de aprobar.
+- [`nueva-tarea-adr`](.agents/skills/nueva-tarea-adr/SKILL.md): crear una tarea o un ADR con la plantilla.
