@@ -1,0 +1,8 @@
+// Configuración de markdownlint-cli2 (lint de Markdown del CI).
+{
+  "config": {
+    "default": true,
+    // Prosa en español con líneas largas y tablas: no se limita el ancho.
+    "MD013": false
+  }
+}
