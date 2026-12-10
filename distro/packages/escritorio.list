@@ -1,0 +1,31 @@
+# Escritorio base de Nuxai: LXQt sobre labwc en Wayland (ADR 0002, issue #29).
+# Un paquete por línea; "#" inicia un comentario. Solo Ubuntu 26.04 (ADR 0006).
+# Se instalan con --no-install-recommends: lo que haga falta va aquí.
+# El gestor de sesión (pantalla de inicio) se decide en el ADR 0010 (issue #30).
+
+# Sesión
+labwc                  # compositor Wayland (trae xwayland para apps X11)
+lxqt-core              # panel, escritorio, lanzador, terminal, notificaciones, ajustes
+lxqt-wayland-session   # startlxqtwayland y configuración de labwc para LXQt
+lxqt-powermanagement
+lxqt-themes
+qt6-wayland            # sin él las apps Qt 6 caen a xcb sobre Xwayland
+
+# Herramientas que usa la configuración de labwc de LXQt
+swaybg                 # fondo de escritorio
+swayidle               # inactividad
+wlopm                  # apagado de pantallas
+wlr-randr              # salidas (lo usa también la prueba de sesión)
+
+# Portales (capturas, selector de archivos, apps en sandbox)
+xdg-desktop-portal
+xdg-desktop-portal-lxqt
+xdg-desktop-portal-wlr
+
+# Audio
+pipewire
+pipewire-pulse
+wireplumber
+
+# Tipografías
+fonts-noto-core
