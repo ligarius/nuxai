@@ -79,3 +79,18 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/semilla-cloud-init.sh
+
+  marca:
+    name: Marca (logo y fondo)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Regenerar el logo en ubuntu:26.04 y comparar
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/unit/marca.sh
