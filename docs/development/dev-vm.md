@@ -41,7 +41,8 @@ En la pantalla de inicio, elige la sesión "LXQt (Wayland)" y entra con el usuar
 - `labwc`, `lxqt-session` y `lxqt-panel` corriendo como `nuxai`;
 - la sesión de logind es de tipo `wayland` y la sesión tiene `XDG_SESSION_TYPE=wayland`;
 - el panel no usa el plugin Qt `xcb`;
-- no existe la sesión X11 de LXQt ni corre Xorg.
+- no existe la sesión X11 de LXQt ni corre Xorg;
+- al cerrar la sesión, SDDM muestra el greeter con labwc como usuario `sddm`, sin Xorg (la prueba del ADR 0010).
 
 Al terminar apaga la VM. El tiempo máximo es `NUXAI_ESPERA_MIN` (30 minutos con KVM, 180 sin KVM).
 

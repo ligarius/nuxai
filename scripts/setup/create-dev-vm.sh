@@ -270,6 +270,19 @@ fi
 grep -q 'platforms/libqxcb' "/proc/$panel/maps" && falla "el panel usa xcb (X11)" || ok "el panel no usa xcb"
 [ -e /usr/share/xsessions/lxqt.desktop ] && falla "existe la sesión X11 de LXQt" || ok "sin sesión X11 de LXQt"
 pgrep -x Xorg >/dev/null && falla "hay un servidor Xorg" || ok "sin servidor Xorg"
+# Pantalla de inicio (ADR 0010): se cierra la sesión gráfica y SDDM debe
+# mostrar el greeter en Wayland, con labwc como usuario sddm y sin Xorg.
+loginctl terminate-session "$sid" || falla "no se pudo cerrar la sesión $sid"
+greeter=""
+for _ in $(seq 60); do
+  greeter="$(pgrep -u sddm -f sddm-greeter || true)"
+  [ -n "$greeter" ] && break
+  sleep 5
+done
+[ -n "$greeter" ] && ok "el greeter de SDDM corre como sddm" || falla "el greeter de SDDM no arrancó"
+pgrep -u sddm -x labwc >/dev/null && ok "labwc es el compositor del greeter (usuario sddm)" || falla "labwc no corre como sddm"
+pgrep -u root -x labwc >/dev/null && falla "labwc corre como root"
+pgrep -x Xorg >/dev/null && falla "el greeter usa Xorg" || ok "greeter sin Xorg"
 exit "$f"
 DENTRO
 if [ "$fallos" -ne 0 ]; then
