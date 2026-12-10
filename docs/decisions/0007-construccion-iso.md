@@ -1,6 +1,6 @@
 # ADR 0007: Construcción de la ISO, sistema de archivos y snapshots
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-10, Liga)
 - Fecha: 2026-12-10
 - Issue: #4
 
