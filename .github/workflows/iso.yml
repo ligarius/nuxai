@@ -68,6 +68,14 @@ jobs:
           NUXAI_CACHE: out/cache-apt
         run: scripts/build/build-iso.sh
 
+      # mmdebstrap deja lock y partial/ de root, que tar no puede leer.
+      - name: Dejar en la caché solo los .deb
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        run: |
+          sudo rm -rf out/cache-apt/lock out/cache-apt/partial
+          sudo chown -R "$(id -u):$(id -g)" out/cache-apt
+          du -sh out/cache-apt
+
       - name: Guardar la caché de paquetes
         if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -148,6 +156,14 @@ jobs:
           # Los .deb de la primera construcción se reutilizan en la segunda.
           NUXAI_CACHE: out/cache-apt
         run: tests/installation/reproducibilidad.sh
+
+      # mmdebstrap deja lock y partial/ de root, que tar no puede leer.
+      - name: Dejar en la caché solo los .deb
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        run: |
+          sudo rm -rf out/cache-apt/lock out/cache-apt/partial
+          sudo chown -R "$(id -u):$(id -g)" out/cache-apt
+          du -sh out/cache-apt
 
       - name: Guardar la caché de paquetes
         if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
