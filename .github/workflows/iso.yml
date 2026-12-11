@@ -43,6 +43,18 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
+      # Los .deb que Azure ya no tiene (versiones reemplazadas después de la
+      # instantánea) bajan de snapshot.ubuntu.com, muy lento desde GitHub.
+      # Se guardan entre ejecuciones; APT los comprueba igual contra la
+      # instantánea antes de usarlos.
+      - name: Recuperar la caché de paquetes
+        id: cache-apt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache-apt
+          key: apt-${{ hashFiles('distro/image-build/construir-iso.sh', 'distro/image-build/live.list', 'distro/packages/*.list') }}
+          restore-keys: apt-
+
       - name: Construir la ISO
         timeout-minutes: 50
         env:
@@ -53,7 +65,23 @@ jobs:
           # instantánea, así que la ISO queda anclada a ella y es reproducible
           # (distro/image-build/espejo-anclado.py, #63).
           NUXAI_POOL_RAPIDO: http://azure.archive.ubuntu.com/ubuntu
+          NUXAI_CACHE: out/cache-apt
         run: scripts/build/build-iso.sh
+
+      # mmdebstrap deja lock y partial/ de root, que tar no puede leer.
+      - name: Dejar en la caché solo los .deb
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        run: |
+          sudo rm -rf out/cache-apt/lock out/cache-apt/partial
+          sudo chown -R "$(id -u):$(id -g)" out/cache-apt
+          du -sh out/cache-apt
+
+      - name: Guardar la caché de paquetes
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache-apt
+          key: apt-${{ hashFiles('distro/image-build/construir-iso.sh', 'distro/image-build/live.list', 'distro/packages/*.list') }}
 
       - name: Instalar QEMU y OVMF
         run: |
@@ -106,6 +134,18 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
+      # Los .deb que Azure ya no tiene (versiones reemplazadas después de la
+      # instantánea) bajan de snapshot.ubuntu.com, muy lento desde GitHub.
+      # Se guardan entre ejecuciones; APT los comprueba igual contra la
+      # instantánea antes de usarlos.
+      - name: Recuperar la caché de paquetes
+        id: cache-apt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache-apt
+          key: apt-${{ hashFiles('distro/image-build/construir-iso.sh', 'distro/image-build/live.list', 'distro/packages/*.list') }}
+          restore-keys: apt-
+
       - name: Construir dos veces y comparar
         timeout-minutes: 80
         env:
@@ -116,3 +156,18 @@ jobs:
           # Los .deb de la primera construcción se reutilizan en la segunda.
           NUXAI_CACHE: out/cache-apt
         run: tests/installation/reproducibilidad.sh
+
+      # mmdebstrap deja lock y partial/ de root, que tar no puede leer.
+      - name: Dejar en la caché solo los .deb
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        run: |
+          sudo rm -rf out/cache-apt/lock out/cache-apt/partial
+          sudo chown -R "$(id -u):$(id -g)" out/cache-apt
+          du -sh out/cache-apt
+
+      - name: Guardar la caché de paquetes
+        if: always() && steps.cache-apt.outputs.cache-hit != 'true' && hashFiles('out/cache-apt/*.deb') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache-apt
+          key: apt-${{ hashFiles('distro/image-build/construir-iso.sh', 'distro/image-build/live.list', 'distro/packages/*.list') }}
