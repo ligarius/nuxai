@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # RAM en reposo del sistema instalado en una VM de 4 GB (issue #61, ADR 0018)
-# y, con --presion, prueba de presión de memoria sin swap y con zram.
+# y, con --presion, prueba de presión de memoria sin swap y con el zram que
+# trae el sistema (systemd-zram-generator).
 #
 # Parte de un disco instalado por tests/installation/instalar-iso-qemu.sh (no
 # lo modifica: trabaja sobre una capa qcow2 encima). Activa el inicio de sesión
@@ -209,17 +210,19 @@ for nombre, fn in (("MEDIANA", statistics.median), ("MAXIMO", max)):
     anotar(f"NUXAI-RAM-{nombre} corridas={len(campos)} {valores} total_kib={campos[0]['total_kib']}")
 
 if presion:
-    # zram como lo deja systemd-zram-generator por defecto: la mitad de la RAM
-    # (tope 4 GiB), compresor por defecto del núcleo, prioridad 100.
-    zram = ("modprobe zram && echo $(( $(awk \"/MemTotal/ {print \\$2}\" /proc/meminfo) / 2 ))K "
-            "> /sys/block/zram0/disksize && mkswap -q /dev/zram0 && swapon -p 100 /dev/zram0")
+    # El sistema trae zram por defecto (systemd-zram-generator: mitad de la
+    # RAM, tope 4 GiB, compresor por defecto del núcleo). "sin-swap" lo apaga.
+    zram = "grep -q ^/dev/zram0 /proc/swaps"
     for swap in ("sin-swap", "zram"):
         for datos in ("mixtos", "aleatorios"):
             etapa = f"presión {swap} {datos}"
             arrancar_y_entrar(etapa)
             escritorio_listo(etapa)
             if swap == "zram" and sudo(zram) != 0:
-                print("FALLO: no se pudo activar zram", file=sys.stderr)
+                print("FALLO: el sistema instalado no tiene zram activo", file=sys.stderr)
+                sys.exit(1)
+            if swap == "sin-swap" and sudo("swapoff -a") != 0:
+                print("FALLO: no se pudo apagar la swap", file=sys.stderr)
                 sys.exit(1)
             orden("sleep 30")
             enviar(f"echo '{clave}' | sudo -S -p '' /usr/local/sbin/presion-memoria.py {datos} 6144 900")

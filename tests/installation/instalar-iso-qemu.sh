@@ -189,4 +189,11 @@ if [ "$modo" = sb ]; then esperado+=(firmware=uefi secureboot=on tpm=si); else e
 for e in "${esperado[@]}"; do
   [[ " $linea " == *" $e "* ]] || { echo "FALLO: falta \"$e\" en: $linea" >&2; exit 1; }
 done
+# zram de la mitad de la RAM (tope 4 GiB), decisión de Liga del 2026-12-11 (#61).
+zram="$(grep -o 'zram=[^ ]*' <<<"$linea" | cut -d= -f2)"
+mitad=$((${NUXAI_RAM_MB:-4096} / 2))
+if ! [[ "$zram" =~ ^[0-9]+$ ]] || [ "$zram" -lt $((mitad * 9 / 10)) ] || [ "$zram" -gt 4096 ]; then
+  echo "FALLO: se esperaba zram de ~${mitad} MiB y hay zram=${zram:-?}" >&2
+  exit 1
+fi
 echo "OK: $linea"

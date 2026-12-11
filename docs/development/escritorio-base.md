@@ -85,3 +85,5 @@ Un proceso reserva memoria anónima en bloques de 64 MiB hasta que el OOM del n�
 | zram 50 % | aleatorios | 3392 MiB (−64 MiB) | 1955 → 1947 MiB | vivo |
 
 En los cuatro casos el OOM mató al proceso que reservaba (en 5 a 11 s, sin bloqueo) y labwc, lxqt-panel y sddm siguieron vivos con el mismo PID. zram no gasta nada en reposo, porque reserva memoria solo al usarse. Con datos comprimibles da un 40 % más de margen. Con datos que no se comprimen pierde un bloque de 64 MiB. Los pesos de un modelo cargado con `mmap` son memoria de archivo y no pasan por zram.
+
+**Decisión (Liga, 2026-12-11):** el sistema lleva zram al 50 % de la RAM (tope 4 GiB) con `systemd-zram-generator` y su configuración por defecto, sin swap en disco. El marcador de arranque informa `zram=<MiB>` y `tests/installation/instalar-iso-qemu.sh` comprueba que esté activo. Como no hay swap en disco, nada de la memoria sale sin cifrar fuera de LUKS2.

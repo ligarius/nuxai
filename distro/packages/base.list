@@ -12,3 +12,4 @@ dbus-user-session    # bus D-Bus de sesión gestionado por systemd --user
 polkitd              # autorizaciones del escritorio (lxqt-policykit)
 network-manager      # red
 apparmor             # perfiles de confinamiento (ADR 0005)
+systemd-zram-generator # swap comprimida en RAM: 50 % de la RAM (tope 4 GiB), sin swap en disco (#61)

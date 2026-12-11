@@ -4,7 +4,7 @@
 # consola serie, que leen las pruebas de tests/installation/ y scripts/build/:
 #
 #   NUXAI-BOOT-OK modo=<live|instalado> firmware=<bios|uefi> secureboot=<on|off|n/a>
-#                 tpm=<si|no> raiz=<tipo> cifrado=<luks2|...|no>
+#                 tpm=<si|no> raiz=<tipo> cifrado=<luks2|...|no> zram=<MiB|no>
 #
 # - En la ISO live cuenta la sesión del usuario live (labwc de un UID >= 1000).
 # - En el sistema instalado, sin sesión iniciada, cuenta el greeter de SDDM (labwc).
@@ -59,13 +59,18 @@ detalle="modo=$modo firmware=$firmware secureboot=$secureboot tpm=$tpm raiz=$rai
 uid_min=1000
 if [ "$modo" = instalado ]; then uid_min=1; fi
 
+# Swap en zram (systemd-zram-generator): tamaño en MiB o "no".
+zram_mib() {
+  awk '$1 ~ /^\/dev\/zram/ { s += $3 } END { if (s) printf "%d", s / 1024; else print "no" }' /proc/swaps
+}
+
 for ((i = 0; i < limite; i += 5)); do
   if ps -C labwc -o uid= 2>/dev/null | awk -v min="$uid_min" '$1 >= min { ok = 1 } END { exit !ok }'; then
-    decir "NUXAI-BOOT-OK $detalle"
+    decir "NUXAI-BOOT-OK $detalle zram=$(zram_mib)"
     exit 0
   fi
   sleep 5
 done
 
-decir "NUXAI-BOOT-FAIL sin entorno gráfico en ${limite}s $detalle"
+decir "NUXAI-BOOT-FAIL sin entorno gráfico en ${limite}s $detalle zram=$(zram_mib)"
 exit 1
