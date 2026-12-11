@@ -4,7 +4,11 @@
 Corre DENTRO del sistema medido, como root, con la sesión gráfica abierta.
 Un proceso hijo (oom_score_adj=1000, como el motor de IA del ADR 0018)
 reserva memoria anónima en bloques de 64 MiB (y la escribe,
-para que cuente de verdad) hasta que el núcleo lo mata o llega al tope. Se
+para que cuente de verdad) hasta que el núcleo lo mata, llega al tope o
+salta la guardia: memoria y swap casi agotadas, o presión de memoria
+alta (PSI "full avg10" de /proc/pressure/memory). Sin la guardia, sin
+swap, el núcleo podía pasar más de 20 minutos reclamando páginas antes
+de llamar al OOM y la VM no respondía. Se
 anota cuánto llegó a reservar, cuánto tardó, cuánta swap se usó y si el
 escritorio (labwc, lxqt-panel, sddm) sigue vivo con los mismos PID.
 
@@ -15,7 +19,7 @@ Datos:
 
 Uso: presion-memoria.py <aleatorios|mixtos> [tope_mib=6144] [limite_s=900]
 Salida final:
-  NUXAI-PRESION datos=... reservado_mib=... segundos=... fin=<oom|tope|tiempo>
+  NUXAI-PRESION datos=... reservado_mib=... segundos=... fin=<oom|agotada|presion|tope|tiempo>
                 swap_max_kib=... zram_orig_mib=... zram_comp_mib=...
                 escritorio=<vivo|muerto> muertos=<lista>
 """
@@ -28,6 +32,12 @@ import time
 BLOQUE = 64 * 1024 * 1024
 PAGINA = 4096
 VIGILADOS = ("labwc", "lxqt-panel", "sddm")
+# Guardia: se para si quedan menos de RESERVA_KIB entre RAM disponible y
+# swap libre, o si PSI "full avg10" (porcentaje de tiempo en que todas las
+# tareas esperaban memoria) pasa de PSI_MAX.
+RESERVA_KIB = 128 * 1024
+PSI_MAX = 25.0
+SALIDA_GUARDIA = {3: "agotada", 4: "presion"}
 
 
 def pids_de(nombre):
@@ -35,12 +45,34 @@ def pids_de(nombre):
     return sorted(int(p) for p in salida.split())
 
 
-def meminfo(clave):
-    with open("/proc/meminfo") as f:
+def meminfo(clave, ruta="/proc/meminfo"):
+    with open(ruta) as f:
         for linea in f:
             if linea.startswith(clave + ":"):
                 return int(linea.split()[1])
     return 0
+
+
+def psi_full_avg10(ruta="/proc/pressure/memory"):
+    """PSI "full avg10" de memoria, o None si el núcleo no lo expone."""
+    try:
+        with open(ruta) as f:
+            for linea in f:
+                if linea.startswith("full "):
+                    campos = dict(c.split("=") for c in linea.split()[1:])
+                    return float(campos["avg10"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+def motivo_parada(disponible_kib, swap_libre_kib, psi):
+    """Por qué parar de reservar ("agotada", "presion") o None para seguir."""
+    if disponible_kib < RESERVA_KIB and swap_libre_kib < RESERVA_KIB:
+        return "agotada"
+    if psi is not None and psi > PSI_MAX:
+        return "presion"
+    return None
 
 
 def zram_mib():
@@ -77,6 +109,10 @@ def hijo(datos, tope_mib):
             return b
     guardados = []
     while len(guardados) * 64 < tope_mib:
+        motivo = motivo_parada(meminfo("MemAvailable"), meminfo("SwapFree"), psi_full_avg10())
+        if motivo:
+            time.sleep(5)
+            sys.exit({v: k for k, v in SALIDA_GUARDIA.items()}[motivo])
         guardados.append(bloque())
         print(len(guardados) * 64, flush=True)
     time.sleep(5)
@@ -120,7 +156,7 @@ def main():
         zram_max = max(zram_max, zram_mib())
         rc = proc.poll()
         if rc is not None:
-            fin = "oom" if rc == -signal.SIGKILL else "tope"
+            fin = "oom" if rc == -signal.SIGKILL else SALIDA_GUARDIA.get(rc, "tope")
             break
         if time.monotonic() - inicio > limite:
             proc.kill()
