@@ -51,6 +51,6 @@ fi
 
 echo "Construyendo la ISO con $motor ($imagen)..."
 "${sudo_cmd[@]}" "$motor" run --rm --privileged \
-  -e NUXAI_SNAPSHOT -e NUXAI_VERSION -e NUXAI_MIRROR -e NUXAI_DETALLE \
+  -e NUXAI_SNAPSHOT -e NUXAI_VERSION -e NUXAI_MIRROR -e NUXAI_POOL_RAPIDO -e NUXAI_DETALLE \
   "${extra[@]}" -v "$repo:/nuxai:ro" -v "$repo/out:/salida" \
   "$imagen" /nuxai/distro/image-build/construir-iso.sh /nuxai /salida
