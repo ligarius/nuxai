@@ -75,7 +75,7 @@ Presupuesto en `tests/performance/presupuestos.env`: la mediana más ~15 % (587 
 
 ### Presión de memoria: sin swap y con zram
 
-Un proceso reserva memoria anónima en bloques de 64 MiB hasta que el OOM del núcleo lo mata (`tests/performance/presion-memoria.py`). zram se configura como lo deja systemd-zram-generator por defecto: la mitad de la RAM (1,9 GiB), compresor por defecto del núcleo (`lzo-rle`) y prioridad 100.
+Un proceso reserva memoria anónima en bloques de 64 MiB hasta que el OOM del núcleo lo mata o salta la guardia: menos de 128 MiB entre RAM disponible y swap libre, o presión de memoria PSI "full avg10" por encima de 25 % (`tests/performance/presion-memoria.py`). Sin la guardia, sin swap, la VM llegó a quedarse más de 20 minutos reclamando páginas sin que el OOM actuara. zram se configura como lo deja systemd-zram-generator por defecto: la mitad de la RAM (1,9 GiB), compresor por defecto del núcleo (`lzo-rle`) y prioridad 100.
 
 | Swap | Datos | Llegó a reservar | zram: datos → comprimidos | Escritorio |
 |---|---|---|---|---|
