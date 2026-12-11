@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Vuelta atrás del sistema de Nuxai a un snapshot de snapper (ADR 0007, issue #54).
+#
+# El sistema vive en el subvolumen btrfs "@" (raíz). snapper guarda los
+# snapshots en "@snapshots" (montado en /.snapshots) y, con el paquete snapper,
+# APT toma uno antes ("pre") y otro después ("post") de cada operación.
+#
+# Volver atrás = crear un subvolumen nuevo a partir del snapshot elegido,
+# renombrar el "@" actual a "@roto-<fecha>" y el nuevo a "@". Al reiniciar,
+# fstab y GRUB (rootflags=subvol=@) montan el nuevo. /home y /var/log no cambian.
+#
+# Uso:
+#   nuxai-rollback --lista          muestra los snapshots
+#   nuxai-rollback [N] [--si]       vuelve al snapshot N (por defecto el último
+#                                   "pre", el estado justo antes de la última
+#                                   operación de APT). Sin --si pide confirmación.
+set -euo pipefail
+
+decir() { echo "[nuxai-rollback] $*"; }
+fallo() { echo "[nuxai-rollback] ERROR: $*" >&2; exit 1; }
+
+numero=""
+confirmado=0
+for a in "$@"; do
+  case "$a" in
+    --lista) exec snapper -c root list ;;
+    --si) confirmado=1 ;;
+    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+    *[!0-9]* | '') fallo "argumento no válido: $a" ;;
+    *) numero="$a" ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || fallo "hay que ejecutarlo como root (sudo nuxai-rollback)"
+[ "$(findmnt -no FSTYPE /)" = btrfs ] || fallo "la raíz no está en btrfs"
+opciones="$(findmnt -no OPTIONS /)"
+[[ ",$opciones," == *",subvol=/@,"* ]] || fallo "la raíz no es el subvolumen @ (opciones: $opciones)"
+[ -d /.snapshots ] || fallo "no existe /.snapshots"
+
+# Tipo de un snapshot según el info.xml que escribe snapper.
+tipo_de() { sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "/.snapshots/$1/info.xml" 2>/dev/null; }
+
+if [ -z "$numero" ]; then
+  for d in $(find /.snapshots -mindepth 1 -maxdepth 1 -regex '.*/[0-9]+' -printf '%f\n' | sort -rn); do
+    if [ "$(tipo_de "$d")" = pre ]; then numero="$d"; break; fi
+  done
+  [ -n "$numero" ] || fallo "no hay ningún snapshot 'pre' (¿se usó APT desde la instalación?)"
+fi
+[ -d "/.snapshots/$numero/snapshot" ] || fallo "no existe el snapshot $numero"
+descripcion="$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "/.snapshots/$numero/info.xml" 2>/dev/null || true)"
+fecha_snap="$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "/.snapshots/$numero/info.xml" 2>/dev/null || true)"
+
+decir "volver al snapshot $numero ($(tipo_de "$numero"), ${descripcion:-sin descripción}, ${fecha_snap:-sin fecha} UTC)"
+decir "/home y /var/log no cambian; el sistema actual se conserva como @roto-<fecha>"
+if [ "$confirmado" != 1 ]; then
+  read -r -p "¿Continuar? Escribe 'si': " r
+  [ "$r" = si ] || fallo "cancelado"
+fi
+
+dispositivo="$(findmnt -no SOURCE / | sed 's/\[.*//')"
+tope="$(mktemp -d /run/nuxai-rollback.XXXXXX)"
+trap 'umount "$tope" 2>/dev/null; rmdir "$tope" 2>/dev/null' EXIT
+mount -o subvolid=5 "$dispositivo" "$tope"
+if [ ! -d "$tope/@" ] || [ ! -d "$tope/@snapshots/$numero/snapshot" ]; then
+  fallo "el esquema de subvolúmenes no es el esperado"
+fi
+
+marca="$(date -u +%Y%m%dT%H%M%SZ)"
+btrfs -q subvolume snapshot "$tope/@snapshots/$numero/snapshot" "$tope/@nuevo-$marca"
+mv "$tope/@" "$tope/@roto-$marca"
+mv "$tope/@nuevo-$marca" "$tope/@"
+sync
+
+# /boot no está en los snapshots: avisa si el núcleo más nuevo no tiene sus
+# módulos en el sistema restaurado (riesgo descrito en el ADR 0007).
+nucleo="$(find /boot -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V | tail -n1)"
+if [ -n "$nucleo" ] && [ ! -d "$tope/@/usr/lib/modules/$nucleo" ]; then
+  decir "AVISO: el núcleo $nucleo de /boot no tiene módulos en el snapshot; al arrancar elige en GRUB un núcleo anterior"
+fi
+
+decir "listo: reinicia para usar el estado del snapshot $numero"
+decir "si todo va bien, borra el estado roto con: sudo btrfs subvolume delete (raíz btrfs)/@roto-$marca"
