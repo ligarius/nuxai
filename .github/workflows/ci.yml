@@ -115,6 +115,21 @@ jobs:
           NUXAI_MOTOR: docker
         run: tests/unit/sbom.sh
 
+  firma:
+    name: Firma y verificación de releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Firmar con una llave de prueba y verificar en ubuntu:26.04
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/unit/firma.sh
+
   marca:
     name: Marca (logo y fondo)
     runs-on: ubuntu-24.04
