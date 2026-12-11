@@ -47,6 +47,12 @@ jobs:
         env:
           NUXAI_MOTOR: docker
           NUXAI_DETALLE: "1"
+          # snapshot.ubuntu.com responde a ~30 KB/s desde los runners de GitHub
+          # (medido en el run 48696721647): la construcción no termina. El CI usa
+          # el espejo de Ubuntu en Azure; la ISO del CI no es reproducible
+          # (la versión exacta de cada paquete queda en el .manifest). La ISO
+          # reproducible desde la instantánea es la tarea #63.
+          NUXAI_MIRROR: http://azure.archive.ubuntu.com/ubuntu
         run: scripts/build/build-iso.sh
 
       - name: Instalar QEMU y OVMF

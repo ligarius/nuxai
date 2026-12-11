@@ -22,6 +22,8 @@ Variables útiles:
 | `NUXAI_SNAPSHOT=AAAAMMDDTHHMMSSZ` | Otra instantánea |
 | `NUXAI_CA_EXTRA=ruta.pem` | Confía en el certificado de un proxy que re-cifra HTTPS (no entra en la ISO) |
 
+En el CI la ISO se construye desde el espejo de Ubuntu en Azure (`azure.archive.ubuntu.com`): `snapshot.ubuntu.com` responde a unos 30 KB/s desde los runners de GitHub y la construcción no termina. Esa ISO no es reproducible; la versión exacta de cada paquete queda en el `.manifest`. La construcción reproducible desde la instantánea es la tarea #63.
+
 Qué hay en la ISO:
 
 | Pieza | Origen |
