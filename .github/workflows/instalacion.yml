@@ -1,14 +1,15 @@
 # Instala la ISO sin intervención en QEMU (BIOS y UEFI + Secure Boot + TPM,
 # con LUKS2) y prueba la vuelta atrás tras una actualización rota (#7, #54).
-# Es lento: corre cada noche, a mano y en los PR que tocan el instalador o el rollback.
+# Con KVM tarda unos 10 min: corre cada noche, a mano y en los PR que tocan la imagen,
+# el instalador o el rollback (un cambio en distro/ puede romper la instalación).
 # Todas las acciones van fijadas por SHA; el comentario indica la versión.
 name: Instalación
 
 on:
   pull_request:
     paths:
-      - "distro/installer/**"
-      - "distro/rollback/**"
+      - "distro/**"
+      - "scripts/build/**"
       - "tests/installation/instalar-iso-qemu.sh"
       - "tests/installation/rollback-test.sh"
       - ".github/workflows/instalacion.yml"
