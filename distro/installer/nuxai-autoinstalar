@@ -32,7 +32,9 @@ decir "NUXAI-INSTALL-START"
 if /usr/sbin/nuxai-instalar "$conf" 2>&1 | while IFS= read -r l; do decir "$l"; done; [ "${PIPESTATUS[0]}" -eq 0 ]; then
   rm -f "$conf"
   decir "NUXAI-INSTALL-OK"
-  systemctl poweroff
+  # --force: sin parar servicios uno a uno. Si no, casper pide al apagar
+  # que se retire el medio y se pulse Enter, y la VM queda esperando.
+  systemctl --force poweroff
 else
   rm -f "$conf"
   decir "NUXAI-INSTALL-FAIL"

@@ -11,6 +11,7 @@
 #   sb    UEFI con Secure Boot (llaves de Microsoft) y TPM 2.0 (swtpm)
 #
 # Variables: NUXAI_RAM_MB (4096), NUXAI_CPUS (2), NUXAI_TIMEOUT (segundos por fase, 2400).
+#   NUXAI_SOLO_FASE2=1  repite solo la fase 2 sobre el disco de la ejecución anterior.
 # Contraseñas: se generan al azar en cada ejecución y quedan solo en out/ (0600).
 # Registros: out/instalar-<modo>-1-live.log y out/instalar-<modo>-2-disco.log.
 set -euo pipefail
@@ -37,26 +38,33 @@ ram="${NUXAI_RAM_MB:-4096}"
 cpus="${NUXAI_CPUS:-2}"
 limite="${NUXAI_TIMEOUT:-2400}"
 trabajo="out/instalar-$modo"
-rm -rf "$trabajo"
-mkdir -p "$trabajo"
-chmod 0700 "$trabajo"
-
 disco="$trabajo/disco.qcow2"
-qemu-img create -q -f qcow2 "$disco" 24G
+conf="$trabajo/instalar.conf"
+solo_fase2="${NUXAI_SOLO_FASE2:-0}"
+if [ "$solo_fase2" = 1 ]; then
+  if [ ! -f "$disco" ] || [ ! -f "$conf" ]; then echo "No hay una instalación anterior en $trabajo" >&2; exit 1; fi
+else
+  rm -rf "$trabajo"
+  mkdir -p "$trabajo"
+  chmod 0700 "$trabajo"
+  qemu-img create -q -f qcow2 "$disco" 24G
+fi
 
 # Valores de prueba generados en el momento (no son credenciales reales).
 aleatorio() { python3 -c 'import secrets; print(secrets.token_hex(12))'; }
-frase="$(aleatorio)"
-conf="$trabajo/instalar.conf"
+if [ "$solo_fase2" = 1 ]; then
+  frase="$(sed -n 's/^FRASE_LUKS=//p' "$conf")"
+else
+  frase="$(aleatorio)"
+fi
 umask 077
-cat >"$conf" <<CONF
+[ "$solo_fase2" = 1 ] || cat >"$conf" <<CONF
 DISCO=/dev/vda
 CONFIRMAR=BORRAR-TODO
 USUARIO=prueba
 CLAVE=$(aleatorio)
 FRASE_LUKS=$frase
 CONSOLA_SERIE=1
-APAGAR=1
 CONF
 umask 022
 
@@ -65,11 +73,12 @@ firmware=()
 tpm=()
 if [ "$modo" = sb ]; then
   maquina=q35,smm=on
-  cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$trabajo/vars.fd"
+  [ "$solo_fase2" = 1 ] || cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$trabajo/vars.fd"
   firmware=(-global "driver=cfi.pflash01,property=secure,value=on"
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
     -drive "if=pflash,format=raw,unit=1,file=$trabajo/vars.fd")
   mkdir -p "$trabajo/tpm"
+  rm -f "$trabajo/tpm/sock" "$trabajo/tpm/pid"
   swtpm socket --tpm2 --tpmstate "dir=$trabajo/tpm" \
     --ctrl "type=unixio,path=$trabajo/tpm/sock" --daemon --pid "file=$trabajo/tpm/pid"
   tpm=(-chardev "socket,id=chrtpm,path=$trabajo/tpm/sock"
@@ -101,6 +110,7 @@ arrancar() {
   qpid=$!
 }
 
+if [ "$solo_fase2" != 1 ]; then
 echo "== Fase 1: instalación desatendida desde $iso ($modo)"
 log1="out/instalar-$modo-1-live.log"
 arrancar "$log1" -cdrom "$iso" -boot d -fw_cfg "name=opt/nuxai/autoinstalar,file=$conf"
@@ -121,6 +131,7 @@ fi
 qpid=""
 grep -qa "NUXAI-INSTALL-OK" "$log1" || { echo "FALLO: QEMU se apagó sin NUXAI-INSTALL-OK." >&2; tail -n 40 "$log1" >&2; exit 1; }
 echo "OK: instalación terminada en ~${i}s."
+fi
 
 echo "== Fase 2: arranque del disco instalado ($modo)"
 log2="out/instalar-$modo-2-disco.log"
@@ -145,7 +156,8 @@ while time.time() - inicio < limite:
         texto = f.read()
     if not enviada and b"Please unlock disk" in texto:
         time.sleep(2)
-        s.sendall(frase.encode() + b"\n")
+        # Enter en una consola serie es \r (con \n la frase no se envía).
+        s.sendall(frase.encode() + b"\r")
         enviada = True
         print("frase LUKS enviada por la consola serie")
     if b"NUXAI-BOOT-OK" in texto or b"NUXAI-BOOT-FAIL" in texto:
