@@ -82,5 +82,5 @@ jobs:
         run: |
           for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log; do
             [ -f "$f" ] || continue
-            echo "== $f"; tail -n 80 "$f"
+            echo "== $f"; tail -n 200 "$f"
           done
