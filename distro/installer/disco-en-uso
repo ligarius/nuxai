@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Dice si un disco está en uso, contando todo lo que cuelga de él: particiones
+# montadas, swap activa y volúmenes LUKS, LVM o RAID abiertos (aunque lo montado
+# sea /dev/mapper/..., que no empieza con el nombre del disco).
+# Uso: disco-en-uso /dev/vda
+# Sale con 0 si está en uso (y dice qué), 1 si está libre, 2 si hay un error.
+set -euo pipefail
+
+disco="${1:-}"
+[ -n "$disco" ] || { echo "Uso: $0 <disco>" >&2; exit 2; }
+
+# -n sin cabecera, -r formato crudo: "TIPO PUNTOS_DE_MONTAJE" por dispositivo,
+# el disco y todos sus descendientes.
+salida="$(lsblk -nro TYPE,MOUNTPOINTS "$disco")" || exit 2
+
+en_uso=0
+while IFS=' ' read -r tipo montaje; do
+  [ -n "$tipo" ] || continue
+  case "$tipo" in
+    disk | part | rom | loop) ;;
+    *)
+      echo "$disco tiene un volumen $tipo activo"
+      en_uso=1
+      ;;
+  esac
+  if [ -n "$montaje" ]; then
+    echo "$disco tiene algo montado o en uso: $montaje"
+    en_uso=1
+  fi
+done <<<"$salida"
+
+[ "$en_uso" = 1 ] && exit 0
+exit 1

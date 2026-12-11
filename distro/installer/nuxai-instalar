@@ -62,7 +62,14 @@ zona="${c[ZONA]:-America/Santiago}"
 [[ "$equipo" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || fallo "NOMBRE_EQUIPO inválido"
 [[ "$idioma" =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ ]] || fallo "IDIOMA inválido"
 [ -f "/usr/share/zoneinfo/$zona" ] || fallo "ZONA desconocida: $zona"
-if findmnt -rno SOURCE | grep -q "^$disco"; then fallo "$disco tiene particiones montadas"; fi
+# Incluye lo que cuelga del disco: LUKS/LVM abiertos, swap, /dev/mapper montado.
+rc=0
+motivo="$(/usr/lib/nuxai/disco-en-uso "$disco")" || rc=$?
+case "$rc" in
+  1) ;;
+  0) fallo "no borro $disco: $motivo" ;;
+  *) fallo "no pude comprobar si $disco está en uso" ;;
+esac
 
 origen=/cdrom/casper/filesystem.squashfs
 [ -f "$origen" ] || fallo "no encuentro $origen (¿se está ejecutando desde la ISO live?)"
