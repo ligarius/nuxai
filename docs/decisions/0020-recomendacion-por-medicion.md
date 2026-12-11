@@ -1,6 +1,6 @@
 # ADR 0020: Recomendación por medición con bench de primer arranque
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #69
 

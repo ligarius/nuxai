@@ -54,7 +54,7 @@ Antipatrones prohibidos:
 | Versiones de driver, toolkit y framework desincronizadas | Riesgo: `nvidia-cuda-toolkit` 12.4 frente a driver 580, y ROCm 7.1 frente a `libggml0-backend-hip`. Mitigado si la beta usa solo CPU y Vulkan (ADR 0016) |
 | Agentes con shell sin límites | No: solo lectura hasta S14 (roadmap) |
 | Microservicios prematuros | Riesgo: la arquitectura lista 7 servicios (`services/ai-*`). Propuesta: un solo proceso `ai-core` en la beta hasta que la medición justifique separarlo (ver riesgos) |
-| Varios motores activos | Prohibido por ADR 0019 propuesto; hoy no está obligado |
+| Varios motores activos | Prohibido por ADR 0019 (aceptado 2026-12-11); aún sin prueba que lo obligue |
 | Cifras de rendimiento sin medir | No hay cifras; la tabla de perfiles usa especificaciones (ADR 0020) |
 | "Cumple" sin evidencia | `puerta-fase-0.md` cita evidencia; esta auditoría marca V/P |
 
