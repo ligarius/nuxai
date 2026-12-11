@@ -44,6 +44,8 @@ jobs:
         env:
           NUXAI_MOTOR: docker
           NUXAI_DETALLE: "1"
+          # Igual que iso.yml: la instantánea va a ~30 KB/s desde GitHub.
+          NUXAI_MIRROR: http://azure.archive.ubuntu.com/ubuntu
         run: scripts/build/build-iso.sh
 
       - name: Instalar QEMU, OVMF y swtpm
