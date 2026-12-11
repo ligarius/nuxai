@@ -12,6 +12,7 @@ on:
       - "scripts/build/**"
       - "tests/installation/instalar-iso-qemu.sh"
       - "tests/installation/rollback-test.sh"
+      - "tests/performance/**"
       - ".github/workflows/instalacion.yml"
   schedule:
     - cron: "47 4 * * *"
@@ -65,13 +66,21 @@ jobs:
       - name: Volver atrás tras una actualización rota (BIOS)
         run: tests/installation/rollback-test.sh bios
 
+      - name: RAM en reposo (5 arranques) y presión de memoria sin swap y con zram (BIOS, 4 GB)
+        run: |
+          tests/performance/ram-vm.sh --presion bios
+          cat out/ram-vm/resultado.txt
+
+      - name: Presupuesto de RAM (ADR 0018)
+        run: tests/performance/comprobar-presupuesto.sh out/ram-vm/resultado.txt
+
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb
 
       - name: Registros de la consola serie
         if: failure()
         run: |
-          for f in out/instalar-*.log out/rollback-*.log; do
+          for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log; do
             [ -f "$f" ] || continue
             echo "== $f"; tail -n 80 "$f"
           done
