@@ -13,7 +13,9 @@
 #      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
 #   7. existen los portales de archivos, captura, pantalla y preferencias, y
 #      el apagado de pantallas no usa xset (#41);
-#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada.
+#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada;
+#   9. el fondo animado ASCII corre, se mueve, se puede pausar y se mide
+#      su consumo de CPU y memoria (#81).
 #
 # No modifica el host: el repositorio se monta en solo lectura.
 # Uso: tests/integration/sesion-wayland-headless.sh
@@ -71,6 +73,8 @@ fi
 ok "paquetes instalados"
 
 /nuxai/distro/aplicar-config.sh /
+# Fondo animado siempre activo en la prueba, para no depender de la RAM del equipo.
+sed -i 's/^animado=.*/animado=si/' /etc/xdg/nuxai/fondo.conf 2>/dev/null || true
 
 useradd -m -s /bin/bash "$usuario"
 uid="$(id -u "$usuario")"
@@ -251,10 +255,66 @@ for archivo in \
     falla "falta un archivo de la apariencia: '${archivo}'"
   fi
 done
-if pgrep -u "$usuario" -f 'swaybg .*/usr/share/nuxai/fondos/' >/dev/null; then
-  ok "swaybg pinta el fondo de Nuxai"
+# Fondo animado (#81): qml6 dibuja el ojo ASCII bajo las ventanas.
+# vivos: PID de procesos del usuario que no son zombis (en el contenedor nadie
+# recoge a los hijos de setsid -f).
+vivos() {
+  local p
+  for p in $(pgrep -u "$usuario" "$@" || true); do
+    [ "$(awk '{print $3}' "/proc/$p/stat" 2>/dev/null)" = Z ] || echo "$p"
+  done
+}
+fondo_qml='qml6 .*/usr/share/nuxai/fondo/main.qml'
+fondo_pid="$(vivos -f "$fondo_qml" | head -1)"
+if [ -n "$fondo_pid" ]; then
+  ok "el fondo animado corre como $usuario"
 else
-  falla "swaybg no usa el fondo de Nuxai"
+  falla "no corre el fondo animado ($fondo_qml)"
+fi
+pgrep -u root -f "$fondo_qml" >/dev/null && falla "el fondo animado corre como root"
+[ -n "$(vivos -x swaybg)" ] && falla "swaybg corre junto al fondo animado"
+en_sesion grim -g '200,200 400x300' /tmp/fondo-1.png 2>/dev/null || true
+sleep 1
+en_sesion grim -g '200,200 400x300' /tmp/fondo-2.png 2>/dev/null || true
+if [ -s /tmp/fondo-1.png ] && [ -s /tmp/fondo-2.png ] && ! cmp -s /tmp/fondo-1.png /tmp/fondo-2.png; then
+  ok "el fondo se mueve (dos capturas seguidas son distintas)"
+else
+  falla "el fondo no cambia entre dos capturas"
+fi
+if [ -n "$fondo_pid" ]; then
+  tic="$(getconf CLK_TCK)"
+  cpu0="$(awk '{print $14 + $15}' "/proc/$fondo_pid/stat")"
+  sleep 10
+  cpu1="$(awk '{print $14 + $15}' "/proc/$fondo_pid/stat")"
+  rss="$(awk '/^VmRSS:/ {print $2}' "/proc/$fondo_pid/status")"
+  pct="$(awk -v a="$cpu0" -v b="$cpu1" -v t="$tic" 'BEGIN {printf "%.1f", (b - a) / t / 10 * 100}')"
+  echo "[sesion] MEDIDA: fondo animado, CPU ${pct} % de un núcleo durante 10 s, RSS $((rss / 1024)) MiB ($(nproc) núcleos, renderizador pixman, $(sed -n 's/^fps=//p' /etc/xdg/nuxai/fondo.conf) fps)"
+fi
+en_sesion sh /usr/share/nuxai/fondo/nuxai-fondo alternar >/dev/null 2>&1 || true
+sleep 2
+if [ -z "$(vivos -f "$fondo_qml")" ] && [ -n "$(vivos -f 'swaybg .*/usr/share/nuxai/fondos/')" ]; then
+  ok "nuxai-fondo alternar pausa: queda el fondo fijo con swaybg"
+else
+  falla "nuxai-fondo alternar no pasó al fondo fijo"
+fi
+en_sesion sh /usr/share/nuxai/fondo/nuxai-fondo alternar >/dev/null 2>&1 || true
+sleep 3
+if [ -n "$(vivos -f "$fondo_qml")" ] && [ -z "$(vivos -x swaybg)" ]; then
+  ok "nuxai-fondo alternar reanuda la animación"
+else
+  falla "nuxai-fondo alternar no volvió a la animación"
+fi
+plugin=""
+for _ in $(seq 15); do
+  fondo_pid="$(vivos -f "$fondo_qml" | head -1)"
+  plugin="$(runuser -u "$usuario" -- cat "/proc/${fondo_pid:-0}/maps" 2>/dev/null | grep -o 'platforms/lib[a-z-]*' | sort -u | tr '\n' ' ' || true)"
+  [ -n "$plugin" ] && break
+  sleep 1
+done
+if grep -q 'platforms/libqwayland' <<<"$plugin"; then
+  ok "el fondo animado usa el plugin Qt de Wayland"
+else
+  falla "el fondo animado no usa el plugin Qt de Wayland (plugins: ${plugin:-ninguno})"
 fi
 tema_sddm="$(sed -n "s/^Current=//p" /etc/sddm.conf.d/10-nuxai.conf 2>/dev/null || true)"
 meta="/usr/share/sddm/themes/$tema_sddm/metadata.desktop"

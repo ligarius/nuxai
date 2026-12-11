@@ -2,8 +2,9 @@
 # Basado en /usr/share/lxqt/wayland/labwc/autostart de lxqt-wayland-session
 # 0.3.1. Lo que se lanza aquí no se cierra con `lxqt-leave --logout`.
 
-# Fondo bajo el escritorio (tema "Noche"; pcmanfm-qt dibuja el mismo encima).
-swaybg -m fill -i /usr/share/nuxai/fondos/noche.png >/dev/null 2>&1 &
+# Fondo (issue #81): el ojo ASCII animado o, según /etc/xdg/nuxai/fondo.conf,
+# el fondo fijo "Noche" con swaybg. Súper+W pausa o reanuda la animación.
+sh /usr/share/nuxai/fondo/nuxai-fondo iniciar >/dev/null 2>&1 &
 
 # Arranque más rápido de las apps GTK.
 dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY >/dev/null 2>&1 &

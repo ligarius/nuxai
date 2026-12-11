@@ -94,3 +94,5 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/marca.sh
+      - name: Regla del fondo animado (auto, si, no)
+        run: tests/unit/fondo-decision.sh

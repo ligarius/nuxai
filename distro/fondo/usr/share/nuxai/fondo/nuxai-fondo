@@ -1,0 +1,88 @@
+#!/bin/sh
+# nuxai-fondo: fondo de escritorio de Nuxai (issue #81).
+# Anima el ojo ASCII (main.qml) o pone el fondo fijo Noche con swaybg.
+#
+# Uso: sh /usr/share/nuxai/fondo/nuxai-fondo iniciar|alternar|estado|decidir
+#   iniciar   decide según /etc/xdg/nuxai/fondo.conf y lanza el fondo
+#   alternar  pausa la animación (fondo fijo, sin CPU) o la reanuda
+#   estado    dice "animado" o "fijo" según lo que corre ahora
+#   decidir   dice qué haría iniciar, sin lanzar nada
+#
+# fondo.conf: animado=auto|si|no (auto: solo con MemTotal >= 5,5 GB, unos
+# 6 GB nominales, y sin estar a batería) y fps=1..30.
+# Variables para pruebas: NUXAI_FONDO_CONF, NUXAI_MEMINFO, NUXAI_POWER_SUPPLY.
+set -u
+
+dir="$(cd "$(dirname "$0")" && pwd)"
+conf="${NUXAI_FONDO_CONF:-/etc/xdg/nuxai/fondo.conf}"
+meminfo="${NUXAI_MEMINFO:-/proc/meminfo}"
+fuentes="${NUXAI_POWER_SUPPLY:-/sys/class/power_supply}"
+imagen=/usr/share/nuxai/fondos/noche.png
+patron="qml6 .*$dir/main.qml"
+usuario="$(id -u)"
+MEMORIA_MINIMA_KB=5500000
+
+# pgrep sin contar procesos zombis (sin padre que los recoja, como en un
+# contenedor, quedan en la tabla y pgrep los ve).
+corre() {
+  for p in $(pgrep -u "$usuario" "$@"); do
+    [ "$(awk '{print $3}' "/proc/$p/stat" 2>/dev/null)" = Z ] || return 0
+  done
+  return 1
+}
+
+leer() { sed -n "s/^$1=//p" "$conf" 2>/dev/null | tail -n 1; }
+
+a_bateria() {
+  for f in "$fuentes"/*; do
+    [ "$(cat "$f/type" 2>/dev/null)" = Battery ] \
+      && [ "$(cat "$f/status" 2>/dev/null)" = Discharging ] && return 0
+  done
+  return 1
+}
+
+decidir() {
+  case "$(leer animado)" in
+    si) echo animado ;;
+    auto)
+      mem="$(awk '/^MemTotal:/ {print $2}' "$meminfo" 2>/dev/null)"
+      if [ "${mem:-0}" -ge "$MEMORIA_MINIMA_KB" ] && ! a_bateria; then
+        echo animado
+      else
+        echo fijo
+      fi
+      ;;
+    *) echo fijo ;;
+  esac
+}
+
+fps() {
+  f="$(leer fps)"
+  case "$f" in ''|*[!0-9]*) f=8 ;; esac
+  echo "$f"
+}
+
+animado() {
+  pkill -u "$usuario" -x swaybg 2>/dev/null
+  corre -f "$patron" && return 0
+  # Escena por software: sin GPU es el caso base y evita depender de OpenGL.
+  QT_QUICK_BACKEND=software setsid -f qml6 "$dir/main.qml" -- "--fps=$(fps)" >/dev/null 2>&1
+}
+
+fijo() {
+  pkill -u "$usuario" -f "$patron" 2>/dev/null
+  corre -x swaybg && return 0
+  setsid -f swaybg -m fill -i "$imagen" >/dev/null 2>&1
+}
+
+estado() {
+  if corre -f "$patron"; then echo animado; else echo fijo; fi
+}
+
+case "${1:-}" in
+  iniciar) if [ "$(decidir)" = animado ]; then animado; else fijo; fi ;;
+  alternar) if [ "$(estado)" = animado ]; then fijo; else animado; fi ;;
+  estado) estado ;;
+  decidir) decidir ;;
+  *) echo "Uso: $0 iniciar|alternar|estado|decidir" >&2; exit 2 ;;
+esac
