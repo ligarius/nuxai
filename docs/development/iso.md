@@ -18,6 +18,7 @@ Variables útiles:
 |---|---|
 | `NUXAI_CACHE=out/cache-apt` | Guarda los `.deb` y los reutiliza en la siguiente construcción |
 | `NUXAI_MIRROR=http://archive.ubuntu.com/ubuntu` | Usa el archivo normal si la instantánea va lenta. La ISO deja de ser reproducible |
+| `NUXAI_DETALLE=1` | Muestra la salida de apt y dpkg al crear la raíz (el CI la usa para ver dónde se queda) |
 | `NUXAI_SNAPSHOT=AAAAMMDDTHHMMSSZ` | Otra instantánea |
 | `NUXAI_CA_EXTRA=ruta.pem` | Confía en el certificado de un proxy que re-cifra HTTPS (no entra en la ISO) |
 

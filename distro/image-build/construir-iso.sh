@@ -90,7 +90,12 @@ if [ -d /cache ]; then
     --setup-hook='sync-in /cache /var/cache/apt/archives/'
     --customize-hook='sync-out /var/cache/apt/archives /cache')
 fi
+# NUXAI_DETALLE=1 muestra la salida de apt y dpkg (útil en el CI para ver
+# en qué paquete se queda una construcción).
+detalle=()
+if [ "${NUXAI_DETALLE:-0}" = 1 ]; then detalle=(--verbose); fi
 mmdebstrap \
+  "${detalle[@]}" \
   --variant=apt \
   "${aptopt_ca[@]}" \
   "${cache[@]}" \

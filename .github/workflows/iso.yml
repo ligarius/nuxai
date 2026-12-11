@@ -43,8 +43,10 @@ jobs:
           df -h /
 
       - name: Construir la ISO
+        timeout-minutes: 50
         env:
           NUXAI_MOTOR: docker
+          NUXAI_DETALLE: "1"
         run: scripts/build/build-iso.sh
 
       - name: Instalar QEMU y OVMF
