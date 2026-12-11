@@ -38,7 +38,7 @@ sha256sum --check SHA256SUMS
 - La llave pública se publica en `distro/keys/nuxai-release.asc` con su huella en este documento.
 - Respaldo y revocación: certificado de revocación (`gpg --gen-revoke`) guardado fuera de línea, separado del respaldo de la llave.
 
-Pendiente: Liga elige la herramienta (OpenPGP o cosign) al aceptar el ADR 0017, crea la llave y publica la parte pública.
+Herramienta elegida: OpenPGP (ADR 0017, aceptado el 2026-12-11). Pendiente: Liga crea la llave en su token y publica la parte pública en `distro/keys/nuxai-release.asc`.
 
 ## Prueba
 
