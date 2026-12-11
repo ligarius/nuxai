@@ -20,7 +20,7 @@ Comprobado en `ubuntu:26.04` el 2026-12-10: `cosign` 2.6.2, `diffoscope` 314, `r
 ## Consecuencias
 
 - La llave no puede filtrarse desde el CI, a cambio de un paso manual por release.
-- Una sola custodia (Liga): hace falta un procedimiento de respaldo y revocación de la llave.
+- Una sola custodia (Liga): el procedimiento de respaldo, rotación y revocación está en `docs/security/custodia-llave.md`.
 
 ## Alternativas consideradas
 
