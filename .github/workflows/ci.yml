@@ -104,6 +104,15 @@ jobs:
     name: Espejo anclado a la instantánea
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Índices de la instantánea, paquetes del espejo rápido
+        run: tests/unit/espejo-anclado.sh
+
   disco-en-uso-real:
     name: Instalador (disco en uso con LUKS2, LVM y swap reales)
     runs-on: ubuntu-24.04
@@ -114,8 +123,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Índices de la instantánea, paquetes del espejo rápido
-        run: tests/unit/espejo-anclado.sh
       - name: Cargar device-mapper (dm-crypt para LUKS2, dm-mod para LVM)
         run: sudo modprobe -a dm_mod dm_crypt
       - name: No borrar un disco con volúmenes reales activos
