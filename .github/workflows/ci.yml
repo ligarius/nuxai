@@ -140,6 +140,8 @@ jobs:
           persist-credentials: false
       - name: El presupuesto hace fallar cuando se supera
         run: tests/unit/presupuesto-ram.sh
+      - name: La prueba de presión se para antes de atascar la VM
+        run: tests/unit/presion-guardia.sh
 
   calamares:
     name: Instalador gráfico (configuración de Calamares)
