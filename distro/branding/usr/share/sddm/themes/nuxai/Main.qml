@@ -29,6 +29,50 @@ Rectangle {
         }
     }
 
+    // SDDM 0.21 no tiene opción de sesión por defecto: sin sesión recordada,
+    // lastIndex vale 0 y la primera de la lista es "labwc" (no trae panel) o
+    // una sesión X11, que Nuxai no usa (ADR 0010). Elegimos LXQt (Wayland)
+    // salvo que la sesión recordada sea otra sesión Wayland.
+    Repeater {
+        id: sesiones
+        model: sessionModel
+        delegate: Item { property string ruta: String(model.file) }
+    }
+
+    function rutaSesion(i) {
+        var item = (i >= 0 && i < sesiones.count) ? sesiones.itemAt(i) : null
+        return item ? item.ruta : ""
+    }
+
+    function archivoSesion(i) {
+        return rutaSesion(i).replace(/^.*\//, "")
+    }
+
+    function sesionInicial() {
+        var recordada = rutaSesion(sessionModel.lastIndex)
+        if (recordada.indexOf("/wayland-sessions/") >= 0
+                && archivoSesion(sessionModel.lastIndex) !== "labwc.desktop")
+            return sessionModel.lastIndex
+        for (var i = 0; i < sesiones.count; i++)
+            if (archivoSesion(i) === "lxqt-wayland.desktop")
+                return i
+        return Math.max(sessionModel.lastIndex, 0)
+    }
+
+    // Se elige al terminar de cargar, cuando el Repeater ya tiene todas las
+    // sesiones. Ojo: SDDM 0.21 solo lista las sesiones Wayland si existe
+    // /dev/dri; sin él queda la X11 y se respeta lastIndex.
+    Component.onCompleted: {
+        sesion.index = sesionInicial()
+        console.log("nuxai-sddm: sesión inicial " + archivoSesion(sesion.index) + " (" + rutaSesion(sesion.index) + ")")
+    }
+
+    // "Locale" no está definido en el greeter (ReferenceError); 0 es el
+    // formato largo (QLocale::LongFormat).
+    function fechaLarga() {
+        return Qt.locale().toString(new Date(), Qt.locale().dateFormat(0))
+    }
+
     function entrar() {
         aviso.text = ""
         sddm.login(usuario.text, contrasena.text, sesion.index)
@@ -58,13 +102,13 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             color: raiz.tenue
             font.pixelSize: 16
-            text: Qt.locale().toString(new Date(), Locale.LongFormat)
+            text: raiz.fechaLarga()
         }
         Timer {
             interval: 1000; running: true; repeat: true
             onTriggered: {
                 hora.text = Qt.formatTime(new Date(), "HH:mm")
-                fecha.text = Qt.locale().toString(new Date(), Locale.LongFormat)
+                fecha.text = raiz.fechaLarga()
             }
         }
     }
