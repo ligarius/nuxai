@@ -100,6 +100,19 @@ jobs:
       - name: No borrar un disco con volúmenes activos
         run: tests/unit/disco-en-uso.sh
 
+  calamares:
+    name: Instalador gráfico (configuración de Calamares)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Esquemas, disco del ADR 0007, local-first y arranque de Calamares
+        run: tests/unit/calamares-config.sh
+
   sbom:
     name: SBOM SPDX de la ISO
     runs-on: ubuntu-24.04

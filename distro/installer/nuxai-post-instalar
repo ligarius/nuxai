@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Pasos finales de la instalación de Nuxai, comunes a los dos instaladores
+# (nuxai-instalar y Calamares, ADR 0007, issue #93). Corre DENTRO del sistema
+# instalado (chroot) con /, /boot, /boot/efi, /home, /.snapshots y /var/log
+# montados, y /proc, /sys, /dev y /run disponibles.
+#
+# Hace: quita lo que solo sirve en la imagen live, configura snapper sobre el
+# subvolumen @snapshots, genera el initramfs e instala GRUB para BIOS y UEFI
+# (con Secure Boot: shim y GRUB firmados de Canonical).
+#
+# Uso: nuxai-post-instalar [--consola-serie]
+set -euo pipefail
+
+registro() { echo "[nuxai-post-instalar] $*"; }
+fallo() { echo "[nuxai-post-instalar] ERROR: $*" >&2; exit 1; }
+
+consola_serie=0
+case "${1:-}" in
+  --consola-serie) consola_serie=1 ;;
+  "") ;;
+  *) fallo "opción desconocida: $1" ;;
+esac
+
+mountpoint -q /boot || fallo "/boot no está montado"
+mountpoint -q /.snapshots || fallo "/.snapshots no está montado"
+[ "$(findmnt -no FSTYPE /)" = btrfs ] || fallo "la raíz no es btrfs"
+
+# Disco donde va GRUB para BIOS: el que contiene /boot.
+part_boot="$(findmnt -no SOURCE /boot)"
+disco="/dev/$(lsblk -no PKNAME "$part_boot" | head -n1)"
+[ -b "$disco" ] || fallo "no encuentro el disco de $part_boot"
+
+registro "quitando lo que solo sirve en la imagen live"
+if dpkg-query -W -f '${Status}' casper 2>/dev/null | grep -q installed; then
+  dpkg --purge casper >/dev/null
+fi
+if dpkg-query -W -f '${Status}' calamares 2>/dev/null | grep -q installed; then
+  apt-get purge -y -qq calamares >/dev/null
+fi
+rm -rf /etc/calamares
+rm -f /etc/casper.conf /usr/sbin/nuxai-instalar \
+  /usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin \
+  /usr/share/applications/nuxai-instalar.desktop \
+  /etc/systemd/system/nuxai-autoinstalar.service \
+  /etc/systemd/system/multi-user.target.wants/nuxai-autoinstalar.service
+
+registro "configurando snapper sobre @snapshots"
+# snapper create-config quiere crear él mismo /.snapshots como subvolumen:
+# se le deja, se borra ese subvolumen y se vuelve a montar @snapshots.
+fuente="$(findmnt -no SOURCE /.snapshots | sed 's/\[.*//')"
+opciones="$(findmnt -no OPTIONS /.snapshots | tr ',' '\n' | grep -E '^(compress|noatime)' | paste -sd, -)"
+umount /.snapshots
+rmdir /.snapshots
+snapper --no-dbus -c root create-config /
+btrfs -q subvolume delete /.snapshots
+mkdir /.snapshots
+mount -o "subvol=@snapshots${opciones:+,$opciones}" "$fuente" /.snapshots
+chmod 0750 /.snapshots
+
+if [ "$consola_serie" = 1 ]; then
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200n8"/' /etc/default/grub
+fi
+
+registro "generando el initramfs"
+update-initramfs -u -k all >/dev/null
+
+registro "instalando GRUB en $disco"
+# En GPT, GRUB para BIOS necesita una partición "BIOS boot" (nuxai-instalar la
+# crea; Calamares usa MBR con BIOS y GPT sin ella con UEFI).
+if [ "$(blkid -s PTTYPE -o value "$disco")" = gpt ] && ! sfdisk -l "$disco" 2>/dev/null | grep -q "BIOS boot"; then
+  registro "sin partición BIOS boot en $disco: solo arranque UEFI"
+else
+  grub-install --target=i386-pc "$disco"
+fi
+if mountpoint -q /boot/efi; then
+  if [ -d /sys/firmware/efi ]; then
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot
+  fi
+  # Ruta de respaldo (EFI/BOOT/BOOTX64.EFI) para firmwares que olvidan la entrada NVRAM.
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --uefi-secure-boot --removable --no-nvram
+fi
+update-grub
+
+registro "listo"

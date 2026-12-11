@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Abre el instalador gráfico de Nuxai (Calamares, issue #93) desde la imagen live.
+# Calamares necesita root para particionar; se conserva el entorno de la sesión
+# (WAYLAND_DISPLAY, XDG_RUNTIME_DIR) para que la ventana salga en el escritorio.
+# La configuración está en /etc/calamares (distro/installer/calamares en el repo).
+set -euo pipefail
+if [ "$(id -u)" -eq 0 ]; then
+  exec calamares "$@"
+fi
+exec sudo -E calamares "$@"
