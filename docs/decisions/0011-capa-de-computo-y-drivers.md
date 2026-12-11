@@ -1,6 +1,6 @@
 # ADR 0011: Capa de cómputo y drivers
 
-- Estado: propuesto (decisión lista para aceptar; #48)
+- Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-11
 - Issue: #48
 - Acotado por: [ADR 0016](0016-ia-implicita-antes-que-agentes.md) (aceptado): la beta acelera solo con CPU y Vulkan; HIP/ROCm y el driver NVIDIA propietario pasan al Sprint 21. Este ADR decide los detalles dentro de ese límite.
