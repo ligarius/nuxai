@@ -1,2 +1,6 @@
 # Salida de builds y pruebas (ISO, discos de VM, registros, caché de paquetes)
 out/
+
+# Bytecode de Python
+__pycache__/
+*.pyc
