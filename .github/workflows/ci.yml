@@ -43,7 +43,14 @@ jobs:
           shellcheck --version
       - name: Ejecutar shellcheck
         run: |
-          mapfile -t archivos < <(git ls-files '*.sh')
+          # Archivos .sh y scripts sin extensión con shebang de sh o bash
+          # (por ejemplo distro/installer/nuxai-instalar).
+          mapfile -t archivos < <(git ls-files -z | while IFS= read -r -d '' f; do
+            case "$f" in
+              *.sh) echo "$f" ;;
+              *) if [ -f "$f" ] && head -n1 "$f" | grep -qE '^#!.*[/ ](ba)?sh$'; then echo "$f"; fi ;;
+            esac
+          done)
           if [ "${#archivos[@]}" -eq 0 ]; then
             echo "No hay scripts de shell."
             exit 0
@@ -79,6 +86,19 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/semilla-cloud-init.sh
+
+  instalador:
+    name: Instalador (disco en uso)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No borrar un disco con volúmenes activos
+        run: tests/unit/disco-en-uso.sh
 
   marca:
     name: Marca (logo y fondo)

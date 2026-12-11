@@ -11,6 +11,9 @@
 #   NUXAI_MARKER    texto que indica arranque correcto en la consola serie
 #                   (por defecto "NUXAI-BOOT-OK", que la ISO debe imprimir en ttyS0)
 #   NUXAI_UEFI=1    arrancar con OVMF (UEFI) en vez de BIOS
+#   NUXAI_SB=1      UEFI con Secure Boot activo y las llaves de Microsoft enroladas
+#                   (OVMF_CODE_4M.secboot.fd + OVMF_VARS_4M.ms.fd). Exige que la
+#                   ISO informe secureboot=on en el marcador.
 #
 # Salida: 0 si aparece el marcador, 1 si falla o se agota el tiempo.
 # El registro completo queda en out/qemu-serial.log.
@@ -39,7 +42,10 @@ log="out/qemu-serial.log"
 
 command -v qemu-system-x86_64 >/dev/null || { echo "Falta qemu-system-x86_64 (apt install qemu-system-x86)." >&2; exit 1; }
 
-accel=(-machine q35)
+sb="${NUXAI_SB:-0}"
+maquina=q35
+if [[ "$sb" == "1" ]]; then maquina=q35,smm=on; fi
+accel=(-machine "$maquina")
 if [[ -w /dev/kvm ]]; then
   accel+=(-enable-kvm -cpu host)
 else
@@ -47,7 +53,16 @@ else
 fi
 
 firmware=()
-if [[ "${NUXAI_UEFI:-0}" == "1" ]]; then
+if [[ "$sb" == "1" ]]; then
+  ovmf="/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
+  vars_plantilla="/usr/share/OVMF/OVMF_VARS_4M.ms.fd"
+  [[ -f "$ovmf" && -f "$vars_plantilla" ]] || { echo "Falta OVMF con Secure Boot. Instala el paquete ovmf." >&2; exit 1; }
+  # Copia propia de las variables: la VM no toca el archivo del sistema.
+  cp "$vars_plantilla" out/qemu-ovmf-vars.fd
+  firmware=(-global "driver=cfi.pflash01,property=secure,value=on"
+    -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf"
+    -drive "if=pflash,format=raw,unit=1,file=out/qemu-ovmf-vars.fd")
+elif [[ "${NUXAI_UEFI:-0}" == "1" ]]; then
   ovmf="/usr/share/OVMF/OVMF_CODE_4M.fd"
   [[ -f "$ovmf" ]] || { echo "Falta OVMF ($ovmf). Instala el paquete ovmf." >&2; exit 1; }
   firmware=(-drive "if=pflash,format=raw,readonly=on,file=$ovmf")
@@ -64,8 +79,18 @@ qpid=$!
 trap 'kill "$qpid" 2>/dev/null || true' EXIT
 
 for ((i = 0; i < timeout_s; i += 5)); do
+  if grep -q -- "NUXAI-BOOT-FAIL" "$log"; then
+    echo "FALLO: la ISO informó un error de arranque:" >&2
+    grep -a -- "NUXAI-BOOT-FAIL" "$log" >&2
+    exit 1
+  fi
   if grep -q -- "$marker" "$log"; then
-    echo "OK: la ISO arrancó (marcador encontrado en ${i}s)."
+    linea="$(grep -a -o -m1 -- "$marker.*" "$log" | tr -d '\r')"
+    if [[ "$sb" == "1" && "$linea" != *"secureboot=on"* ]]; then
+      echo "FALLO: se pidió Secure Boot pero la ISO informa: $linea" >&2
+      exit 1
+    fi
+    echo "OK: la ISO arrancó en ${i}s: $linea"
     exit 0
   fi
   if ! kill -0 "$qpid" 2>/dev/null; then

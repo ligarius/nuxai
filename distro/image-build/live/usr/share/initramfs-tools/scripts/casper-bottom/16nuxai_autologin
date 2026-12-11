@@ -1,0 +1,32 @@
+#!/bin/sh
+# Nuxai: sesión de inicio automático de la imagen live.
+# casper (15autologin) escribe [Autologin] en /etc/sddm.conf pero solo conoce
+# las sesiones de los sabores oficiales y deja "Session=" vacío, y SDDM se
+# queda en el greeter. Aquí se pone la sesión de Nuxai: LXQt sobre labwc (ADR 0010).
+
+PREREQ="15autologin"
+DESCRIPTION="Nuxai: sesión de inicio automático..."
+
+prereqs()
+{
+	echo "$PREREQ"
+}
+
+case $1 in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# shellcheck source=/dev/null # existe solo dentro del initramfs de casper
+. /scripts/casper-functions
+
+log_begin_msg "$DESCRIPTION"
+
+conf=/root/etc/sddm.conf
+if [ -f "$conf" ] && [ -f /root/usr/share/wayland-sessions/lxqt-wayland.desktop ]; then
+	sed -i 's/^Session=$/Session=lxqt-wayland.desktop/' "$conf"
+fi
+
+log_end_msg

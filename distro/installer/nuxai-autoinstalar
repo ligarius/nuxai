@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Instalación desatendida para las pruebas en máquina virtual (issue #5).
+#
+# Solo actúa si la VM recibe una configuración por fw_cfg de QEMU:
+#   -fw_cfg name=opt/nuxai/autoinstalar,file=instalar.conf
+# El formato es el de nuxai-instalar. En hardware real no existe fw_cfg y el
+# servicio ni siquiera arranca (ConditionVirtualization=vm).
+set -euo pipefail
+
+serie=/dev/ttyS0
+decir() {
+  echo "$*"
+  if [ -w "$serie" ]; then echo "$*" >"$serie"; fi
+}
+
+modprobe qemu_fw_cfg 2>/dev/null || true
+fuente=/sys/firmware/qemu_fw_cfg/by_name/opt/nuxai/autoinstalar/raw
+for _ in $(seq 1 10); do
+  [ -r "$fuente" ] && break
+  sleep 1
+done
+if [ ! -r "$fuente" ]; then
+  echo "Sin configuración de instalación desatendida: no se hace nada."
+  exit 0
+fi
+
+conf="$(mktemp /run/nuxai-autoinstalar.XXXXXX)"
+chmod 0600 "$conf"
+cat "$fuente" >"$conf"
+
+decir "NUXAI-INSTALL-START"
+if /usr/sbin/nuxai-instalar "$conf" 2>&1 | while IFS= read -r l; do decir "$l"; done; [ "${PIPESTATUS[0]}" -eq 0 ]; then
+  rm -f "$conf"
+  decir "NUXAI-INSTALL-OK"
+  # --force: sin parar servicios uno a uno. Si no, casper pide al apagar
+  # que se retire el medio y se pulse Enter, y la VM queda esperando.
+  systemctl --force poweroff
+else
+  rm -f "$conf"
+  decir "NUXAI-INSTALL-FAIL"
+  exit 1
+fi

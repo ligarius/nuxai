@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Marcador de arranque para las pruebas automáticas en VM (issues #5 y #7).
+# Espera a que el entorno gráfico esté en marcha y escribe una línea en la
+# consola serie, que leen las pruebas de tests/installation/ y scripts/build/:
+#
+#   NUXAI-BOOT-OK modo=<live|instalado> firmware=<bios|uefi> secureboot=<on|off|n/a>
+#                 tpm=<si|no> raiz=<tipo> cifrado=<luks2|...|no>
+#
+# - En la ISO live cuenta la sesión del usuario live (labwc de un UID >= 1000).
+# - En el sistema instalado, sin sesión iniciada, cuenta el greeter de SDDM (labwc).
+#
+# Solo corre en máquinas virtuales (ConditionVirtualization=vm en su servicio),
+# no escucha en la red y no cambia nada.
+set -euo pipefail
+
+serie=/dev/ttyS0
+limite="${1:-900}"
+
+decir() {
+  echo "$*"
+  if [ -w "$serie" ]; then echo "$*" >"$serie"; fi
+}
+
+firmware=bios
+secureboot=n/a
+if [ -d /sys/firmware/efi ]; then
+  firmware=uefi
+  secureboot=off
+  var=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+  # La variable tiene 4 bytes de atributos y luego 1 byte de valor.
+  if [ -r "$var" ] && [ "$(od -An -t u1 -j 4 -N 1 "$var" | tr -d ' ')" = "1" ]; then
+    secureboot=on
+  fi
+fi
+
+tpm=no
+if [ -e /dev/tpmrm0 ] || [ -e /dev/tpm0 ]; then tpm=si; fi
+
+raiz="$(findmnt -no FSTYPE /)"
+modo=instalado
+if [ "$raiz" = overlay ]; then modo=live; fi
+
+# Cifrado de la raíz: el dispositivo dm-crypt que hay debajo de /, si existe.
+cifrado=no
+fuente="$(findmnt -no SOURCE / | sed 's/\[.*//')"
+# En la sesión live la raíz es un overlay ("/cow"), no un dispositivo de bloques.
+if [ -b "$fuente" ]; then
+  tipo="$(lsblk -sno TYPE,FSTYPE "$fuente" 2>/dev/null | awk '$1 == "crypt" { print "crypt"; exit }' || true)"
+  if [ "$tipo" = crypt ]; then
+    nombre="$(lsblk -sno NAME,TYPE "$fuente" | awk '$2 == "crypt" { print $1; exit }' | sed 's/^[^[:alnum:]]*//')"
+    version="$(cryptsetup status "$nombre" 2>/dev/null | awk '$1 == "type:" { print tolower($2) }')"
+    cifrado="${version:-desconocido}"
+  fi
+fi
+
+detalle="modo=$modo firmware=$firmware secureboot=$secureboot tpm=$tpm raiz=$raiz cifrado=$cifrado"
+
+# UID mínimo del labwc que cuenta: sesión de usuario en live, greeter (sddm) en instalado.
+uid_min=1000
+if [ "$modo" = instalado ]; then uid_min=1; fi
+
+for ((i = 0; i < limite; i += 5)); do
+  if ps -C labwc -o uid= 2>/dev/null | awk -v min="$uid_min" '$1 >= min { ok = 1 } END { exit !ok }'; then
+    decir "NUXAI-BOOT-OK $detalle"
+    exit 0
+  fi
+  sleep 5
+done
+
+decir "NUXAI-BOOT-FAIL sin entorno gráfico en ${limite}s $detalle"
+exit 1

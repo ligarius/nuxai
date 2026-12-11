@@ -1,0 +1,16 @@
+[Unit]
+Description=Nuxai: marcador de arranque para las pruebas de la ISO
+After=display-manager.service
+ConditionVirtualization=vm
+ConditionKernelCommandLine=!nuxai.sin-marcador
+
+[Service]
+# exec y no oneshot: graphical.target no espera a que el marcador termine.
+Type=exec
+ExecStart=/usr/lib/nuxai/marcador-arranque
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=graphical.target
