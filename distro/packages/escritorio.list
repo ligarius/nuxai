@@ -20,7 +20,11 @@ qdbus-qt6              # lxqt-qdbus (atajos de labwc: menú, volumen, apps) llam
 libnotify-bin          # notify-send, que usa lxqt-qdbus para avisos
 
 # Herramientas que usa la configuración de labwc de LXQt
-swaybg                 # fondo de escritorio
+swaybg                 # fondo fijo (y fondo en pausa)
+qml-qt6                # qml6: corre el fondo animado (distro/fondo, issue #81)
+qml6-module-qtquick
+qml6-module-qtquick-window
+qml6-module-org-kde-layershell  # superficie bajo las ventanas en Wayland
 swayidle               # inactividad: bloqueo y apagado de pantallas
 swaylock               # bloqueo de sesión en Wayland (lock_command_wayland)
 wlopm                  # apagado de pantallas
