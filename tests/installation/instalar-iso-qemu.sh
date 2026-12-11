@@ -78,9 +78,6 @@ if [ "$modo" = sb ]; then
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
     -drive "if=pflash,format=raw,unit=1,file=$trabajo/vars.fd")
   mkdir -p "$trabajo/tpm"
-  rm -f "$trabajo/tpm/sock" "$trabajo/tpm/pid"
-  swtpm socket --tpm2 --tpmstate "dir=$trabajo/tpm" \
-    --ctrl "type=unixio,path=$trabajo/tpm/sock" --daemon --pid "file=$trabajo/tpm/pid"
   tpm=(-chardev "socket,id=chrtpm,path=$trabajo/tpm/sock"
     -tpmdev "emulator,id=tpm0,chardev=chrtpm" -device "tpm-tis,tpmdev=tpm0")
 fi
@@ -94,11 +91,20 @@ terminar() {
 }
 trap terminar EXIT
 
+# swtpm termina cuando QEMU se desconecta: se arranca uno por cada arranque
+# de la VM, con el mismo estado (el TPM "recuerda" entre la instalación y el disco).
+iniciar_tpm() {
+  rm -f "$trabajo/tpm/sock" "$trabajo/tpm/pid"
+  swtpm socket --tpm2 --tpmstate "dir=$trabajo/tpm" \
+    --ctrl "type=unixio,path=$trabajo/tpm/sock" --daemon --pid "file=$trabajo/tpm/pid"
+}
+
 # Arranca QEMU con la consola serie en un socket (para escribir) y en un archivo.
 arrancar() {
   local log="$1"
   shift
   : >"$log"
+  if [ "$modo" = sb ]; then iniciar_tpm; fi
   qemu-system-x86_64 -machine "$maquina" "${acel[@]}" "${firmware[@]}" "${tpm[@]}" \
     -m "$ram" -smp "$cpus" \
     -drive "file=$disco,if=virtio,format=qcow2" \
@@ -149,9 +155,17 @@ for _ in range(30):
         break
     except OSError:
         time.sleep(1)
+# Hay que leer lo que QEMU manda por el socket: si nadie lo lee, el búfer se
+# llena y la consola serie de la VM se bloquea (el texto ya queda en el log).
+s.settimeout(0.5)
 inicio = time.time()
 enviada = False
 while time.time() - inicio < limite:
+    try:
+        while s.recv(65536):
+            pass
+    except OSError:
+        pass
     with open(log, "rb") as f:
         texto = f.read()
     if not enviada and b"Please unlock disk" in texto:
@@ -162,7 +176,7 @@ while time.time() - inicio < limite:
         print("frase LUKS enviada por la consola serie")
     if b"NUXAI-BOOT-OK" in texto or b"NUXAI-BOOT-FAIL" in texto:
         break
-    time.sleep(2)
+    time.sleep(1)
 PY
 linea="$(grep -a -o -m1 "NUXAI-BOOT-.*" "$log2" | tr -d '\r' || true)"
 if [[ "$linea" != NUXAI-BOOT-OK* ]]; then
