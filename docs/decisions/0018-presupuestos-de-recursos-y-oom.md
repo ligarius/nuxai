@@ -1,6 +1,6 @@
 # ADR 0018: Presupuestos de RAM, límites por unidad y escritorio protegido del OOM
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #64
 

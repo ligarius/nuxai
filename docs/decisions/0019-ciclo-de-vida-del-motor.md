@@ -1,6 +1,6 @@
 # ADR 0019: Carga bajo demanda, descarga por inactividad y un solo motor activo
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #67
 
