@@ -46,8 +46,8 @@ jobs:
         env:
           NUXAI_MOTOR: docker
           NUXAI_DETALLE: "1"
-          # Igual que iso.yml: la instantánea va a ~30 KB/s desde GitHub.
-          NUXAI_MIRROR: http://azure.archive.ubuntu.com/ubuntu
+          # Igual que iso.yml: índices de la instantánea, .deb de Azure.
+          NUXAI_POOL_RAPIDO: http://azure.archive.ubuntu.com/ubuntu
         run: scripts/build/build-iso.sh
 
       - name: Instalar QEMU, OVMF y swtpm
@@ -82,5 +82,5 @@ jobs:
         run: |
           for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log; do
             [ -f "$f" ] || continue
-            echo "== $f"; tail -n 80 "$f"
+            echo "== $f"; tail -n 200 "$f"
           done

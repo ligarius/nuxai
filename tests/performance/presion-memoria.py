@@ -2,7 +2,8 @@
 """Prueba de presión de memoria para decidir zram (issue #61, ADR 0018).
 
 Corre DENTRO del sistema medido, como root, con la sesión gráfica abierta.
-Un proceso hijo reserva memoria anónima en bloques de 64 MiB (y la escribe,
+Un proceso hijo (oom_score_adj=1000, como el motor de IA del ADR 0018)
+reserva memoria anónima en bloques de 64 MiB (y la escribe,
 para que cuente de verdad) hasta que el núcleo lo mata o llega al tope. Se
 anota cuánto llegó a reservar, cuánto tardó, cuánta swap se usó y si el
 escritorio (labwc, lxqt-panel, sddm) sigue vivo con los mismos PID.
@@ -52,8 +53,16 @@ def zram_mib():
         return 0, 0
 
 
+def oom_score_adj(valor):
+    """Ajusta la preferencia del OOM del núcleo para este proceso (-1000 a 1000)."""
+    with open("/proc/self/oom_score_adj", "w") as f:
+        f.write(str(valor))
+
+
 def hijo(datos, tope_mib):
     """Reserva bloques y escribe en la salida estándar cuántos MiB lleva."""
+    # Como el motor de IA según el ADR 0018: el primero en morir.
+    oom_score_adj(1000)
     if datos == "aleatorios":
         def bloque():
             return bytearray(os.urandom(BLOQUE))
@@ -83,6 +92,8 @@ def main():
     if "--hijo" in sys.argv:
         hijo(datos, tope_mib)
         return
+    # El que mide no debe morir: si el OOM lo elige, la prueba no da resultado.
+    oom_score_adj(-1000)
 
     antes = {n: pids_de(n) for n in VIGILADOS}
     faltan = [n for n, p in antes.items() if not p]
