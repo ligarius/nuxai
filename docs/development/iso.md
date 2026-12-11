@@ -85,3 +85,26 @@ tests/installation/instalar-iso-qemu.sh sb   # UEFI + Secure Boot + TPM (swtpm)
 ```
 
 Las contraseñas de prueba se generan al azar en cada ejecución y solo quedan en `out/`.
+
+## Volver atrás después de una actualización
+
+`snapper` crea un snapshot antes y otro después de cada operación de APT (`/etc/apt/apt.conf.d/80snapper`). Si una actualización rompe el sistema:
+
+```sh
+sudo nuxai-rollback --lista   # snapshots disponibles
+sudo nuxai-rollback           # vuelve al último snapshot "pre" (pide escribir "si")
+sudo reboot
+```
+
+Qué hace: monta la raíz de btrfs, crea un snapshot **escribible** del snapshot elegido (los de snapper son de solo lectura), renombra el `@` actual a `@roto-<fecha>` y el nuevo a `@`. Ubuntu monta la raíz con `rootflags=subvol=@`, así que al reiniciar arranca el sistema anterior. `@home`, `@var_log` y `/boot` no cambian. El `@roto-<fecha>` queda para revisar y se borra a mano (`btrfs subvolume delete`).
+
+Límite conocido: `/boot` no entra en los snapshots. Si la actualización instaló un núcleo nuevo, el comando avisa cuando sus módulos no existen en el snapshot; en ese caso elige en GRUB el núcleo anterior.
+
+Prueba en QEMU (parte del disco que dejó la prueba de instalación del mismo modo):
+
+```sh
+tests/installation/instalar-iso-qemu.sh bios
+tests/installation/rollback-test.sh bios
+```
+
+La prueba instala con APT un paquete que rompe SDDM, comprueba que hay snapshots de APT y que SDDM ya no arranca, corre `nuxai-rollback --si` y comprueba que tras reiniciar SDDM vuelve.

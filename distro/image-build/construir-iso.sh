@@ -104,6 +104,7 @@ mmdebstrap \
   --customize-hook="'$repo/distro/aplicar-config.sh' \"\$1\"" \
   --customize-hook="cp -a '$repo/distro/image-build/live/.' \"\$1/\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-instalar' \"\$1/usr/sbin/nuxai-instalar\"" \
+  --customize-hook="install -D -m 0755 '$repo/distro/rollback/nuxai-rollback' \"\$1/usr/sbin/nuxai-rollback\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-autoinstalar' \"\$1/usr/lib/nuxai/nuxai-autoinstalar\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/disco-en-uso' \"\$1/usr/lib/nuxai/disco-en-uso\"" \
   --customize-hook="install -D -m 0644 '$repo/distro/installer/nuxai-autoinstalar.service' \"\$1/etc/systemd/system/nuxai-autoinstalar.service\"" \

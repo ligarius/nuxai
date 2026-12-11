@@ -58,7 +58,7 @@ Todo lo que sigue se comprobó el 2026-12-10 en el contenedor `ubuntu:26.04` (Ub
 4. Arranque híbrido BIOS + UEFI con el shim de Microsoft y el GRUB de Canonical, ambos firmados y tomados de los `.deb` de la misma instantánea; opciones de xorriso iguales a las del `isobuilder` de livecd-rootfs 26.04.
 5. Salida: `out/nuxai-<versión>-amd64.iso`, su `.sha256` y la lista de paquetes (`.manifest`).
 
-La firma de la ISO con llave en hardware y la prueba de reproducibilidad bit a bit son tareas aparte del Sprint 3.
+La firma de la ISO con llave en hardware y la prueba de reproducibilidad bit a bit también son del Sprint 3 (criterio de aceptación del roadmap), pero van en su propia tarea (#63, ADR 0017), no en esta.
 
 ### 2. Instalador: Calamares con la configuración de Lubuntu como base
 
@@ -70,7 +70,7 @@ La firma de la ISO con llave en hardware y la prueba de reproducibilidad bit a b
 
 - Raíz en btrfs dentro de LUKS2, con subvolúmenes `@` (raíz), `@home`, `@snapshots` (montado en `/.snapshots`) y `@var_log`. Así una vuelta atrás no toca los datos del usuario ni los registros.
 - `snapper` con la configuración `root`. El paquete trae `/etc/apt/apt.conf.d/80snapper`, que crea un snapshot antes y otro después de cada operación de APT.
-- Vuelta atrás: un comando de Nuxai convierte un snapshot en el nuevo `@` (renombrando subvolúmenes desde la raíz de btrfs) y reinicia. Ubuntu monta la raíz con `rootflags=subvol=@`, así que basta con cambiar qué subvolumen se llama `@`. La prueba de rollback se escribe antes de implementarlo.
+- Vuelta atrás: un comando de Nuxai (`nuxai-rollback`) crea un snapshot escribible del snapshot elegido (los de snapper son de solo lectura), lo deja como el nuevo `@` (renombrando subvolúmenes desde la raíz de btrfs) y pide reiniciar. Ubuntu monta la raíz con `rootflags=subvol=@`, así que basta con cambiar qué subvolumen se llama `@`. La prueba de rollback se escribe antes de implementarlo.
 - `/boot` queda fuera de los snapshots (está en ext4 sin cifrar). Riesgo: tras volver atrás, el núcleo más nuevo de `/boot` puede no tener sus módulos en la raíz restaurada. Mitigación a probar: el comando de vuelta atrás deja como entrada por defecto de GRUB el núcleo cuyos módulos existen en el snapshot.
 
 ## Consecuencias
