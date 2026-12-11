@@ -13,7 +13,8 @@
 #      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
 #   7. existen los portales de archivos, captura, pantalla y preferencias, y
 #      el apagado de pantallas no usa xset (#41);
-#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada.
+#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada;
+#   9. el greeter de SDDM elige LXQt (Wayland) como sesión inicial.
 #
 # No modifica el host: el repositorio se monta en solo lectura.
 # Uso: tests/integration/sesion-wayland-headless.sh
@@ -264,6 +265,24 @@ if [ -n "$tema_sddm" ] && [ -f "$meta" ] \
   ok "tema de SDDM instalado: $tema_sddm (Qt 6)"
 else
   falla "el tema de SDDM '${tema_sddm:-?}' no está completo"
+fi
+
+# Sesión por defecto del greeter: sin sesión recordada, el tema debe elegir
+# LXQt (Wayland) y no labwc a secas, que va primero por orden alfabético.
+# SDDM 0.21 solo lista las sesiones Wayland si existe /dev/dri, y el
+# contenedor no lo tiene: se crea vacío para que el greeter las vea.
+mkdir -p /dev/dri
+salida_greeter="$(en_sesion timeout 20 sddm-greeter-qt6 --test-mode \
+  --theme "/usr/share/sddm/themes/${tema_sddm:-nuxai}" 2>&1 || true)"
+if grep -q 'nuxai-sddm: sesión inicial lxqt-wayland.desktop' <<<"$salida_greeter"; then
+  ok "el greeter elige LXQt (Wayland) como sesión inicial: $(grep -m1 -o "nuxai-sddm: .*" <<<"$salida_greeter")"
+else
+  falla "el greeter no elige LXQt (Wayland): $(grep -m1 'nuxai-sddm' <<<"$salida_greeter" || echo 'sin mensaje del tema')"
+fi
+if grep -qE 'Main\.qml:[0-9]+: (ReferenceError|TypeError)' <<<"$salida_greeter"; then
+  falla "el tema de SDDM tiene errores de QML: $(grep -m1 -E 'Main\.qml:[0-9]+: ' <<<"$salida_greeter")"
+else
+  ok "el tema de SDDM carga sin errores de QML"
 fi
 
 # Bloqueo: lo último, porque deja la sesión bloqueada.
