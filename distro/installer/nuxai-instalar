@@ -178,7 +178,8 @@ printf '%s:%s\n' "$usuario" "$clave_usuario" | enjaulado chpasswd
 enjaulado dpkg --purge casper >/dev/null
 rm -f "$destino/etc/casper.conf" "$destino/usr/sbin/nuxai-instalar" \
   "$destino/usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin"
-rm -f "$destino/etc/systemd/system/nuxai-autoinstalar.service" \
+rm -f "$destino/etc/systemd/system/casper-md5check.service" \
+  "$destino/etc/systemd/system/nuxai-autoinstalar.service" \
   "$destino/etc/systemd/system/multi-user.target.wants/nuxai-autoinstalar.service"
 
 # Snapshots: configuración "root" de snapper sobre el subvolumen @snapshots.

@@ -142,6 +142,8 @@ mmdebstrap \
   --customize-hook="install -D -m 0644 '$repo/distro/installer/nuxai-autoinstalar.service' \"\$1/etc/systemd/system/nuxai-autoinstalar.service\"" \
   --customize-hook="chroot \"\$1\" systemctl enable nuxai-autoinstalar.service" \
   --customize-hook="chroot \"\$1\" systemctl enable nuxai-marcador-arranque.service" \
+  `# La ISO se verifica con SHA256SUMS firmado (ADR 0017), no con md5sum.txt.` \
+  --customize-hook="chroot \"\$1\" systemctl mask casper-md5check.service" \
   --customize-hook="chroot \"\$1\" systemctl set-default graphical.target" \
   --customize-hook="chroot \"\$1\" update-initramfs -u -k all" \
   "$suite" "$raiz" "${fuentes[@]}"
