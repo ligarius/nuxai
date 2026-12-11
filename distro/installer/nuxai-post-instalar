@@ -41,6 +41,7 @@ rm -rf /etc/calamares
 rm -f /etc/casper.conf /usr/sbin/nuxai-instalar \
   /usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin \
   /usr/share/applications/nuxai-instalar.desktop \
+  /etc/systemd/system/casper-md5check.service \
   /etc/systemd/system/nuxai-autoinstalar.service \
   /etc/systemd/system/multi-user.target.wants/nuxai-autoinstalar.service
 

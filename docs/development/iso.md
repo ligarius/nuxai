@@ -46,6 +46,16 @@ Corre en el CI en el job "ISO reproducible" del workflow `ISO`. Lo que lo hace p
 
 El SBOM (`scripts/build/sbom-spdx.py`) sale de la base de datos de dpkg de la imagen: un paquete SPDX por paquete instalado, con versión, paquete fuente y purl `pkg:deb/ubuntu`. Las licencias van como `NOASSERTION`. Se valida con `pyspdxtools` (`python3-spdx-tools` de Ubuntu) en `tests/unit/sbom.sh`.
 
+## Probar en VirtualBox
+
+Ajustes comprobados por Liga el 2026-12-11 (VirtualBox en Windows):
+
+- **Pantalla → Controlador gráfico: VBoxSVGA**, 128 MB de vídeo. Con **VMSVGA** la imagen se queda en la consola: el driver `vmwgfx` del núcleo 7.0 falla al cargar y no queda ningún dispositivo `/dev/dri` para SDDM (reproducido en QEMU con `-vga vmware`).
+- 2 a 4 CPU y 4 GB de RAM. Sin aceleración 3D el escritorio se dibuja con la CPU y va lento.
+- Si VirtualBox muestra la tortuga verde, Windows tiene Hyper-V activo y todo va mucho más lento.
+
+El mensaje "Sin configuración de instalación desatendida" es normal: `nuxai-autoinstalar` solo actúa en las pruebas automáticas.
+
 ## Probar el arranque
 
 ```sh

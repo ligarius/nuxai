@@ -51,3 +51,37 @@ Tarda unos 2 minutos, casi todo en instalar paquetes. Corre en el CI en cada PR 
 ### Qué no prueba
 
 El contenedor no tiene systemd, logind, udev, GPU ni entrada real. Por eso no cubre el gestor de sesión, la entrada de teclado y ratón, la aceleración gráfica, el audio ni los avisos de polkit, UPower o logind que aparecen en el registro. Eso se prueba en la VM de desarrollo ([#2](https://github.com/ligarius/nuxai/issues/2)).
+
+## RAM en reposo y presión de memoria (#61, ADR 0018)
+
+Medido el 2026-12-11 en el CI (workflow `Instalación`, PR #99): sistema instalado con LUKS2 y btrfs, VM con KVM, 4 GB y 2 CPU, sesión LXQt + labwc abierta con inicio automático y 120 s de reposo antes de medir. Hubo 5 arranques. Comando:
+
+```sh
+tests/installation/instalar-iso-qemu.sh bios
+tests/performance/ram-vm.sh --presion bios
+tests/performance/comprobar-presupuesto.sh out/ram-vm/resultado.txt
+```
+
+| Cifra (5 arranques) | Mediana | Máximo |
+|---|---|---|
+| RAM usada (`MemTotal - MemAvailable`) | 495 MiB | 502 MiB |
+| Suma de PSS de todos los procesos | 293 MiB | 300 MiB |
+| `memory.current` de `user.slice` (sesión, con caché de archivos) | 376 MiB | 425 MiB |
+| `memory.current` de `system.slice` | 155 MiB | 157 MiB |
+
+Proceso mayor: `labwc` con ~98 MiB de PSS. En la VM dibuja por software sobre la VGA emulada, así que en hardware con GPU la cifra puede cambiar. Le siguen `pcmanfm-qt` (21 MiB) y `lxqt-panel` (15 MiB). Una corrida local sin KVM dio lo mismo: 499 MiB usada y 299 MiB de PSS.
+
+Presupuesto en `tests/performance/presupuestos.env`: la mediana más ~15 % (587 MiB usada, 352 MiB PSS). El workflow falla si se supera.
+
+### Presión de memoria: sin swap y con zram
+
+Un proceso reserva memoria anónima en bloques de 64 MiB hasta que el OOM del núcleo lo mata (`tests/performance/presion-memoria.py`). zram se configura como lo deja systemd-zram-generator por defecto: la mitad de la RAM (1,9 GiB), compresor por defecto del núcleo (`lzo-rle`) y prioridad 100.
+
+| Swap | Datos | Llegó a reservar | zram: datos → comprimidos | Escritorio |
+|---|---|---|---|---|
+| Ninguna | mixtos (~3:1) | 3520 MiB | — | vivo |
+| Ninguna | aleatorios | 3456 MiB | — | vivo |
+| zram 50 % | mixtos (~3:1) | 4928 MiB (+40 %) | 1954 → 516 MiB | vivo |
+| zram 50 % | aleatorios | 3392 MiB (−64 MiB) | 1955 → 1947 MiB | vivo |
+
+En los cuatro casos el OOM mató al proceso que reservaba (en 5 a 11 s, sin bloqueo) y labwc, lxqt-panel y sddm siguieron vivos con el mismo PID. zram no gasta nada en reposo, porque reserva memoria solo al usarse. Con datos comprimibles da un 40 % más de margen. Con datos que no se comprimen pierde un bloque de 64 MiB. Los pesos de un modelo cargado con `mmap` son memoria de archivo y no pasan por zram.

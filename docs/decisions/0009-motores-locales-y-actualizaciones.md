@@ -3,7 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-12-10
 - Reemplaza: ADR 0004 (Ollama como runtime local inicial)
-- Ajustado por: [ADR 0012](0012-alcance-de-la-beta.md) (propuesto): la beta lleva solo llama.cpp; Ollama, vLLM, LocalAI, el Hub y los canales pasan a la fase 6. El plan de la sección "Plan en el roadmap" queda reemplazado por el del [roadmap revisado](../roadmap/README.md).
+- Ajustado por: [ADR 0012](0012-alcance-de-la-beta.md) (aceptado): la beta lleva solo llama.cpp; Ollama, vLLM, LocalAI, el Hub y los canales pasan a la fase 6. El plan de la sección "Plan en el roadmap" queda reemplazado por el del [roadmap revisado](../roadmap/README.md).
 
 ## Contexto
 
