@@ -25,8 +25,8 @@ Estado al 2026-12-10: **parte del Sprint 0 cumplida**. La fase sigue abierta has
 
 | Control | Estado |
 |---|---|
-| La ISO arranca con Secure Boot (shim firmado de Ubuntu) | Pendiente (S3) |
-| El instalador cifra el disco con LUKS2 por defecto | Pendiente (S3) |
+| La ISO arranca con Secure Boot (shim firmado de Ubuntu) | Hecho (2026-12-11): workflows `ISO` (live) e `Instalación` (sistema instalado) arrancan con OVMF Secure Boot y el marcador dice `secureboot=on`. PR #85 y #91 |
+| El instalador cifra el disco con LUKS2 por defecto | Hecho (2026-12-11) para el instalador desatendido (`nuxai-instalar`): el workflow `Instalación` comprueba `cifrado=luks2` con BIOS y con UEFI+SB+TPM. El instalador gráfico (Calamares) sigue pendiente |
 | Build de la ISO solo en el CI, reproducible | Pendiente (S3) |
 | Modelo de amenazas revisado al cierre de la fase | Pendiente (S3) |
 

@@ -51,7 +51,7 @@ export DEBIAN_FRONTEND=noninteractive
 paso "instalando herramientas"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  mmdebstrap squashfs-tools xorriso mtools dosfstools ca-certificates >/dev/null
+  mmdebstrap squashfs-tools xorriso mtools dosfstools ca-certificates python3 >/dev/null
 
 # Proxy que re-cifra HTTPS (solo en algunas redes de build): confiar en su CA
 # para las descargas. La opción no se copia a la imagen.
@@ -132,6 +132,9 @@ FUENTES
 
 # Nada de identidad ni configuración de la máquina de build en la imagen.
 rm -f "$raiz/etc/apt/apt.conf.d/99mmdebstrap"
+# El contenedor de build deja su propio nombre en /etc/hostname (rompía la
+# reproducibilidad, #63). casper lo cambia al arrancar según casper.conf.
+echo nuxai >"$raiz/etc/hostname"
 : >"$raiz/etc/machine-id"
 rm -f "$raiz/var/lib/dbus/machine-id"
 rm -rf "$raiz/var/lib/apt/lists/"* "$raiz/var/cache/apt/"*.bin "$raiz/var/log/"*.log
@@ -150,7 +153,12 @@ cp "$initrd" "$iso/casper/initrd"
 
 # shellcheck disable=SC2016 # formato de dpkg-query, no variables de shell
 chroot "$raiz" dpkg-query -W --showformat='${Package} ${Version}\n' >"$iso/casper/filesystem.manifest"
-du -sx --block-size=1 "$raiz" | cut -f1 >"$iso/casper/filesystem.size"
+# Suma de los tamaños de los archivos: `du` cuenta bloques de directorio que
+# cambian entre construcciones según el sistema de archivos de trabajo (#63).
+find "$raiz" -xdev \( -type f -o -type l \) -printf '%s\n' | awk '{t += $1} END {printf "%d\n", t}' >"$iso/casper/filesystem.size"
+# SBOM SPDX de los paquetes de la imagen (ADR 0017, #63).
+python3 "$repo/scripts/build/sbom-spdx.py" --raiz "$raiz" --nombre "nuxai-$version-amd64" \
+  >"$trabajo/nuxai-$version-amd64.spdx.json"
 mksquashfs "$raiz" "$iso/casper/filesystem.squashfs" \
   -noappend -comp xz -xattrs -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'
 
@@ -190,6 +198,10 @@ mcopy -s -i "$esp" "$iso/EFI" ::/.
 (cd "$iso" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$trabajo/SHA256SUMS")
 mv "$trabajo/SHA256SUMS" "$iso/SHA256SUMS"
 
+# Fecha fija para los archivos del árbol de la ISO: xorriso guarda la fecha de
+# cada archivo (Rock Ridge) y cp las deja con la hora del build (#63).
+find "$iso" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+
 # 5. ISO híbrida (mismas opciones que el isobuilder de livecd-rootfs de Ubuntu 26.04).
 nombre="nuxai-$version-amd64.iso"
 paso "escribiendo $nombre"
@@ -207,5 +219,6 @@ xorriso -as mkisofs -r -iso-level 3 -J -joliet-long -l \
 suma="$(cd "$salida" && sha256sum "$nombre")"
 echo "$suma" >"$salida/$nombre.sha256"
 cp "$iso/casper/filesystem.manifest" "$salida/nuxai-$version-amd64.manifest"
+cp "$trabajo/nuxai-$version-amd64.spdx.json" "$salida/"
 paso "listo: $salida/$nombre ($(du -h "$salida/$nombre" | cut -f1))"
 cat "$salida/$nombre.sha256"

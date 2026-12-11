@@ -8,6 +8,7 @@ on:
     paths:
       - "distro/**"
       - "scripts/build/**"
+      - "tests/installation/reproducibilidad.sh"
       - ".github/workflows/iso.yml"
   push:
     branches: [main]
@@ -86,5 +87,34 @@ jobs:
             out/*.iso
             out/*.sha256
             out/*.manifest
+            out/*.spdx.json
           retention-days: 7
           compression-level: 0
+
+  reproducibilidad:
+    name: ISO reproducible (dos construcciones)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Liberar espacio en el runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Construir dos veces y comparar
+        timeout-minutes: 80
+        env:
+          NUXAI_MOTOR: docker
+          # Mismo espejo que el job de arranque (ver arriba). Las dos
+          # construcciones corren seguidas y usan los mismos paquetes; el
+          # .manifest de cada una queda en out/reproducibilidad/.
+          NUXAI_MIRROR: http://azure.archive.ubuntu.com/ubuntu
+          # Los .deb de la primera construcción se reutilizan en la segunda.
+          NUXAI_CACHE: out/cache-apt
+        run: tests/installation/reproducibilidad.sh

@@ -10,7 +10,7 @@ scripts/build/build-iso.sh
 
 - Corre dentro de un contenedor `ubuntu:26.04` (podman o docker) con `--privileged`, porque `mmdebstrap` monta `/proc` y `/dev` en la raíz que construye.
 - Los paquetes salen de una instantánea fija de `snapshot.ubuntu.com` (`NUXAI_SNAPSHOT`, por defecto en `distro/image-build/construir-iso.sh`). La misma instantánea da los mismos paquetes.
-- Resultado en `out/`: `nuxai-<versión>-amd64.iso`, su `.sha256` y la lista de paquetes (`.manifest`).
+- Resultado en `out/`: `nuxai-<versión>-amd64.iso`, su `.sha256`, la lista de paquetes (`.manifest`) y el SBOM en SPDX 2.3 (`.spdx.json`).
 
 Variables útiles:
 
@@ -22,7 +22,7 @@ Variables útiles:
 | `NUXAI_SNAPSHOT=AAAAMMDDTHHMMSSZ` | Otra instantánea |
 | `NUXAI_CA_EXTRA=ruta.pem` | Confía en el certificado de un proxy que re-cifra HTTPS (no entra en la ISO) |
 
-En el CI la ISO se construye desde el espejo de Ubuntu en Azure (`azure.archive.ubuntu.com`): `snapshot.ubuntu.com` responde a unos 30 KB/s desde los runners de GitHub y la construcción no termina. Esa ISO no es reproducible; la versión exacta de cada paquete queda en el `.manifest`. La construcción reproducible desde la instantánea es la tarea #63.
+En el CI la ISO se construye desde el espejo de Ubuntu en Azure (`azure.archive.ubuntu.com`): `snapshot.ubuntu.com` responde a unos 30 KB/s desde los runners de GitHub y la construcción no termina. El archivo cambia con cada actualización de Ubuntu, así que dos construcciones de días distintos pueden llevar paquetes distintos; la versión exacta de cada paquete queda en el `.manifest` y en el SBOM. Con los mismos paquetes, el resultado es idéntico (ver abajo).
 
 Qué hay en la ISO:
 
@@ -32,6 +32,19 @@ Qué hay en la ISO:
 | Arranque BIOS | `eltorito.img` y `boot_hybrid.img` de `grub-pc-bin` |
 | Arranque UEFI con Secure Boot | `shimx64.efi.signed.latest` (`shim-signed`, firmado por Microsoft) y `gcdx64.efi.signed` (`grub-efi-amd64-signed`, firmado por Canonical) |
 | Menú | `distro/image-build/grub.cfg` |
+
+## Reproducibilidad y SBOM
+
+Con los mismos paquetes, dos construcciones dan la misma ISO bit a bit. La prueba construye dos veces y compara las sumas; si difieren, dice qué archivo cambia (en el árbol de la ISO o dentro del squashfs):
+
+```sh
+tests/installation/reproducibilidad.sh              # construye dos veces
+tests/installation/reproducibilidad.sh a.iso b.iso  # solo compara
+```
+
+Corre en el CI en el job "ISO reproducible" del workflow `ISO`. Lo que lo hace posible: `SOURCE_DATE_EPOCH` fijo (fecha de la instantánea) para mmdebstrap, el initramfs, mksquashfs y xorriso; `/etc/hostname` fijo (antes se colaba el nombre del contenedor); y `filesystem.size` como suma de tamaños de archivo en vez de `du`.
+
+El SBOM (`scripts/build/sbom-spdx.py`) sale de la base de datos de dpkg de la imagen: un paquete SPDX por paquete instalado, con versión, paquete fuente y purl `pkg:deb/ubuntu`. Las licencias van como `NOASSERTION`. Se valida con `pyspdxtools` (`python3-spdx-tools` de Ubuntu) en `tests/unit/sbom.sh`.
 
 ## Probar el arranque
 
