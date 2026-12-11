@@ -288,10 +288,6 @@
     <keybind key="Print">
       <action name="Execute" command="lxqt-qdbus run screengrab" />
     </keybind>
-    <!-- Nuxai: pausar o reanudar el fondo animado (issue #81) -->
-    <keybind key="W-w">
-      <action name="Execute" command="sh /usr/share/nuxai/fondo/nuxai-fondo alternar" />
-    </keybind>
     <keybind key="W-l">
       <action name="Execute" command="lxqt-leave --lockscreen" />
     </keybind>
