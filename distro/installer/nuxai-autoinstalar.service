@@ -1,0 +1,12 @@
+[Unit]
+Description=Nuxai: instalación desatendida en máquina virtual (pruebas)
+ConditionVirtualization=vm
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nuxai/nuxai-autoinstalar
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

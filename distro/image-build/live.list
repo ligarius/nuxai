@@ -1,0 +1,24 @@
+# Paquetes que solo necesita la imagen live de la ISO (issue #5).
+# Se suman a distro/packages/base.list y distro/packages/escritorio.list.
+# Un paquete por línea; "#" inicia un comentario. Solo Ubuntu 26.04 (ADR 0006).
+
+# Núcleo y arranque
+linux-generic          # núcleo, módulos y firmware para hardware real
+initramfs-tools        # casper depende de él para el initrd live
+casper                 # arranque live desde la ISO (squashfs + overlay)
+
+# Arranque del sistema instalado: shim y GRUB firmados por Canonical (Secure Boot)
+shim-signed
+grub-efi-amd64-signed
+grub-pc-bin            # arranque BIOS del sistema instalado
+efibootmgr
+
+# Disco
+cryptsetup             # LUKS2 (puerta de seguridad de la fase 0)
+cryptsetup-initramfs   # desbloqueo de la raíz cifrada en el initrd
+btrfs-progs            # sistema de archivos con snapshots (ADR 0007)
+dosfstools             # partición EFI
+snapper                # snapshots antes y después de cada operación de APT (ADR 0007)
+
+# Instalador (lo usa nuxai-instalar desde la imagen live)
+squashfs-tools         # unsquashfs: copia el sistema al disco

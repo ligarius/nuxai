@@ -41,7 +41,8 @@ Quién revisa: el autor de un cambio no lo aprueba. Un cambio que toca seguridad
 | Entorno de desarrollo en hosts limpios | `tests/installation/dev-env-contenedor.sh` | podman o docker |
 | VM vacía con UEFI y TPM | `scripts/setup/vm-vacia.sh` | `scripts/setup/dev-env.sh` |
 | Paquetes de Ubuntu 26.04 | `scripts/setup/verificar-paquetes-ubuntu.sh` | podman o docker |
-| Arranque de la ISO | `scripts/build/test-iso-qemu.sh` | Una ISO (desde el Sprint 3) |
+| Arranque de la ISO (BIOS; UEFI con `NUXAI_UEFI=1`; Secure Boot con `NUXAI_SB=1`) | `scripts/build/test-iso-qemu.sh` | ISO de `scripts/build/build-iso.sh`, QEMU y OVMF |
+| Instalación desatendida con LUKS2 y btrfs, y arranque del disco instalado | `tests/installation/instalar-iso-qemu.sh bios` y `... sb` (UEFI + Secure Boot + TPM) | ISO, QEMU, OVMF y swtpm |
 | Lint, secretos y CodeQL | Automático en cada PR (`.github/workflows/`) | — |
 
 Algunas de estas pruebas llegan en PR del Sprint 0 que aún no están fusionados.

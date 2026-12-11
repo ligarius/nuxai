@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Instalador de Nuxai por línea de órdenes (issue #5, ADR 0007).
+#
+# Instala el sistema de la ISO live en un disco, BORRANDO todo su contenido:
+#
+#   partición 1   1 MiB    arranque BIOS de GRUB (bios_grub)
+#   partición 2   512 MiB  EFI (vfat)
+#   partición 3   2 GiB    /boot (ext4, sin cifrar: lo exige el GRUB firmado)
+#   partición 4   resto    LUKS2 -> btrfs con subvolúmenes @, @home, @snapshots, @var_log
+#
+# GRUB queda instalado para BIOS y para UEFI con shim firmado (Secure Boot).
+# Es la base del modo desatendido del CI; el instalador gráfico (Calamares)
+# produce el mismo esquema.
+#
+# Uso: nuxai-instalar <archivo-de-configuración>
+#
+# El archivo tiene líneas CLAVE=valor (no se ejecuta como shell):
+#   DISCO=/dev/vda             disco de destino (obligatorio)
+#   CONFIRMAR=BORRAR-TODO      confirmación explícita de que se borra el disco (obligatorio)
+#   USUARIO=nuxai              usuario administrador (obligatorio)
+#   CLAVE=...                  contraseña del usuario (obligatorio)
+#   FRASE_LUKS=...             frase de cifrado del disco (obligatorio)
+#   NOMBRE_EQUIPO=nuxai        nombre del equipo
+#   IDIOMA=es_CL.UTF-8         idioma
+#   ZONA=America/Santiago      zona horaria
+#   CONSOLA_SERIE=0            1 = consola principal en ttyS0 y sin splash: la frase LUKS
+#                              se pide por el puerto serie (solo para pruebas en VM)
+#   APAGAR=0                   1 = apagar el equipo al terminar
+set -euo pipefail
+
+registro() { echo "[nuxai-instalar] $*"; }
+fallo() { echo "[nuxai-instalar] ERROR: $*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || fallo "hay que ejecutarlo como root"
+conf="${1:-}"
+if [ -z "$conf" ] || [ ! -r "$conf" ]; then fallo "uso: $0 <archivo-de-configuración>"; fi
+
+# Lee CLAVE=valor sin ejecutar nada del archivo.
+declare -A c=()
+while IFS= read -r linea || [ -n "$linea" ]; do
+  linea="${linea%$'\r'}"
+  case "$linea" in '' | '#'*) continue ;; esac
+  clave="${linea%%=*}"
+  valor="${linea#*=}"
+  [[ "$clave" =~ ^[A-Z_]+$ ]] || fallo "línea inválida en la configuración: ${clave}"
+  c["$clave"]="$valor"
+done <"$conf"
+
+disco="${c[DISCO]:-}"
+usuario="${c[USUARIO]:-}"
+clave_usuario="${c[CLAVE]:-}"
+frase="${c[FRASE_LUKS]:-}"
+equipo="${c[NOMBRE_EQUIPO]:-nuxai}"
+idioma="${c[IDIOMA]:-es_CL.UTF-8}"
+zona="${c[ZONA]:-America/Santiago}"
+
+[ "${c[CONFIRMAR]:-}" = "BORRAR-TODO" ] || fallo "falta CONFIRMAR=BORRAR-TODO: este instalador borra el disco"
+[ -b "$disco" ] || fallo "DISCO no es un dispositivo de bloques: $disco"
+[[ "$usuario" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || fallo "USUARIO inválido"
+[ "${#clave_usuario}" -ge 8 ] || fallo "CLAVE debe tener al menos 8 caracteres"
+[ "${#frase}" -ge 8 ] || fallo "FRASE_LUKS debe tener al menos 8 caracteres"
+[[ "$equipo" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || fallo "NOMBRE_EQUIPO inválido"
+[[ "$idioma" =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ ]] || fallo "IDIOMA inválido"
+[ -f "/usr/share/zoneinfo/$zona" ] || fallo "ZONA desconocida: $zona"
+if findmnt -rno SOURCE | grep -q "^$disco"; then fallo "$disco tiene particiones montadas"; fi
+
+origen=/cdrom/casper/filesystem.squashfs
+[ -f "$origen" ] || fallo "no encuentro $origen (¿se está ejecutando desde la ISO live?)"
+
+destino=/target
+efi=0
+[ -d /sys/firmware/efi ] && efi=1
+
+limpiar() {
+  set +e
+  for m in sys/firmware/efi/efivars dev/pts dev proc sys run boot/efi boot .snapshots home var/log; do
+    mountpoint -q "$destino/$m" && umount -l "$destino/$m"
+  done
+  mountpoint -q "$destino" && umount -l "$destino"
+  mountpoint -q /mnt/nuxai-btrfs && umount /mnt/nuxai-btrfs
+  [ -n "${mapeo:-}" ] && [ -e "/dev/mapper/$mapeo" ] && cryptsetup close "$mapeo"
+}
+trap limpiar EXIT
+
+# Partición N del disco (vda1, nvme0n1p1, ...).
+particion() { lsblk -lnpo NAME,TYPE "$disco" | awk '$2 == "part" { print $1 }' | sed -n "${1}p"; }
+
+registro "particionando $disco (firmware: $([ "$efi" = 1 ] && echo UEFI || echo BIOS))"
+wipefs -a "$disco" >/dev/null
+sfdisk --quiet --wipe always "$disco" <<'TABLA'
+label: gpt
+size=1MiB, type=21686148-6449-6E6F-744E-656564454649, name=bios
+size=512MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name=EFI
+size=2GiB, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=boot
+type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=nuxai
+TABLA
+udevadm settle
+p_efi="$(particion 2)"
+p_boot="$(particion 3)"
+p_luks="$(particion 4)"
+[ -b "$p_luks" ] || fallo "no aparecieron las particiones de $disco"
+
+registro "cifrando $p_luks con LUKS2"
+printf '%s' "$frase" | cryptsetup luksFormat --type luks2 --batch-mode --key-file=- "$p_luks"
+uuid_luks="$(cryptsetup luksUUID "$p_luks")"
+mapeo="luks-$uuid_luks"
+printf '%s' "$frase" | cryptsetup open --key-file=- --allow-discards "$p_luks" "$mapeo"
+raiz="/dev/mapper/$mapeo"
+
+registro "creando btrfs y subvolúmenes"
+mkfs.btrfs -q -f -L nuxai "$raiz"
+mkfs.ext4 -q -F -L boot "$p_boot"
+mkfs.vfat -F 32 -n EFI "$p_efi" >/dev/null
+mkdir -p /mnt/nuxai-btrfs
+mount -o subvolid=5 "$raiz" /mnt/nuxai-btrfs
+for sv in @ @home @snapshots @var_log; do btrfs -q subvolume create "/mnt/nuxai-btrfs/$sv"; done
+umount /mnt/nuxai-btrfs
+
+opc="compress=zstd:1,noatime"
+mkdir -p "$destino"
+mount -o "subvol=@,$opc" "$raiz" "$destino"
+mkdir -p "$destino/home" "$destino/.snapshots" "$destino/var/log" "$destino/boot"
+mount -o "subvol=@home,$opc" "$raiz" "$destino/home"
+mount -o "subvol=@snapshots,$opc" "$raiz" "$destino/.snapshots"
+mount -o "subvol=@var_log,$opc" "$raiz" "$destino/var/log"
+mount "$p_boot" "$destino/boot"
+mkdir -p "$destino/boot/efi"
+mount -o umask=0077 "$p_efi" "$destino/boot/efi"
+
+registro "copiando el sistema (puede tardar)"
+unsquashfs -q -f -d "$destino" "$origen" >/dev/null
+
+uuid_btrfs="$(blkid -s UUID -o value "$raiz")"
+uuid_boot="$(blkid -s UUID -o value "$p_boot")"
+uuid_efi="$(blkid -s UUID -o value "$p_efi")"
+cat >"$destino/etc/fstab" <<FSTAB
+# /etc/fstab de Nuxai (lo escribió nuxai-instalar). Esquema en el ADR 0007.
+UUID=$uuid_btrfs  /            btrfs  subvol=@,$opc          0 0
+UUID=$uuid_btrfs  /home        btrfs  subvol=@home,$opc      0 0
+UUID=$uuid_btrfs  /.snapshots  btrfs  subvol=@snapshots,$opc 0 0
+UUID=$uuid_btrfs  /var/log     btrfs  subvol=@var_log,$opc   0 0
+UUID=$uuid_boot   /boot        ext4   defaults               0 2
+UUID=$uuid_efi    /boot/efi    vfat   umask=0077             0 1
+FSTAB
+echo "$mapeo UUID=$uuid_luks none luks,discard" >"$destino/etc/crypttab"
+chmod 0600 "$destino/etc/crypttab"
+
+registro "configurando el sistema instalado"
+mount -t proc proc "$destino/proc"
+mount -t sysfs sys "$destino/sys"
+mount --bind /dev "$destino/dev"
+mount --bind /dev/pts "$destino/dev/pts"
+mount -t tmpfs tmpfs "$destino/run"
+if [ "$efi" = 1 ]; then mount -t efivarfs efivarfs "$destino/sys/firmware/efi/efivars"; fi
+enjaulado() { chroot "$destino" "$@"; }
+
+: >"$destino/etc/machine-id"
+enjaulado systemd-machine-id-setup >/dev/null
+echo "$equipo" >"$destino/etc/hostname"
+printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$equipo" >"$destino/etc/hosts"
+ln -sf "/usr/share/zoneinfo/$zona" "$destino/etc/localtime"
+echo "$zona" >"$destino/etc/timezone"
+sed -i "s/^# *\($idioma UTF-8\)/\1/" "$destino/etc/locale.gen"
+enjaulado locale-gen >/dev/null
+echo "LANG=$idioma" >"$destino/etc/default/locale"
+
+enjaulado useradd -m -s /bin/bash -G sudo,adm "$usuario"
+printf '%s:%s\n' "$usuario" "$clave_usuario" | enjaulado chpasswd
+
+# Lo que solo sirve en la imagen live.
+enjaulado dpkg --purge casper >/dev/null
+rm -f "$destino/etc/casper.conf" "$destino/usr/sbin/nuxai-instalar" \
+  "$destino/usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin"
+rm -f "$destino/etc/systemd/system/nuxai-autoinstalar.service" \
+  "$destino/etc/systemd/system/multi-user.target.wants/nuxai-autoinstalar.service"
+
+# Snapshots: configuración "root" de snapper sobre el subvolumen @snapshots.
+umount "$destino/.snapshots"
+rmdir "$destino/.snapshots"
+enjaulado snapper --no-dbus -c root create-config /
+btrfs -q subvolume delete "$destino/.snapshots"
+mkdir "$destino/.snapshots"
+mount -o "subvol=@snapshots,$opc" "$raiz" "$destino/.snapshots"
+chmod 0750 "$destino/.snapshots"
+
+if [ "${c[CONSOLA_SERIE]:-0}" = 1 ]; then
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200n8"/' \
+    "$destino/etc/default/grub"
+fi
+
+registro "generando el initramfs y el arranque"
+enjaulado update-initramfs -u -k all >/dev/null
+enjaulado grub-install --target=i386-pc "$disco"
+if [ "$efi" = 1 ]; then
+  enjaulado grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot
+fi
+# Ruta de respaldo (EFI/BOOT/BOOTX64.EFI) para firmwares que olvidan la entrada NVRAM.
+enjaulado grub-install --target=x86_64-efi --efi-directory=/boot/efi --uefi-secure-boot --removable --no-nvram
+enjaulado update-grub
+
+sync
+registro "instalación terminada en $disco"
+trap - EXIT
+limpiar
+if [ "${c[APAGAR]:-0}" = 1 ]; then
+  registro "apagando"
+  systemctl poweroff
+fi

@@ -69,3 +69,13 @@ Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor p
 | Rollback probado antes de la ISO | Una actualización rota sin vuelta atrás deja el equipo inservible (sistema no inmutable, ADR 0003) | Prueba de rollback en QEMU (#54) en la puerta de la fase 0 |
 | Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
 | Agentes de solo lectura en la beta y CPU + Vulkan (ADR 0016) | Sin escritura ni ejecución de agentes en la beta; sin drivers NVIDIA propietarios ni ROCm en la base de confianza de la beta | La puerta de la fase 3 se aplica a herramientas de lectura; escritura, ejecución, NVIDIA y ROCm se analizan al entrar en la fase 6 |
+
+## ISO e instalación (Sprint 3, ADR 0007)
+
+| Hallazgo | Riesgo | Tratamiento |
+|---|---|---|
+| `/boot` va sin cifrar, porque el GRUB firmado no abre LUKS2 con Argon2id | Con acceso físico se puede cambiar el initrd; Secure Boot verifica shim, GRUB y el núcleo, pero no el initrd | Raíz y `/home` en LUKS2; medir el arranque con el TPM y evaluar un initrd firmado (UKI) en una tarea aparte |
+| La ISO lleva un instalador desatendido (`nuxai-autoinstalar`) que borra un disco sin preguntar | Un arranque de la ISO podría borrar un disco sin que nadie lo pida | Solo corre en máquinas virtuales (`ConditionVirtualization=vm`), solo si la VM recibe la configuración por fw_cfg de QEMU, y exige `CONFIRMAR=BORRAR-TODO`; se borra del sistema instalado |
+| El marcador de pruebas (`nuxai-marcador-arranque`) escribe en `ttyS0` | En hardware real podría escribir en un dispositivo serie | Solo corre en máquinas virtuales, sin red (`PrivateNetwork=yes`) y sin acceso a `/home` |
+| Contraseñas del instalador en un archivo de configuración | Una contraseña en un archivo puede quedar en un registro | Se leen como `CLAVE=valor` sin ejecutar el archivo, se pasan por stdin a `cryptsetup` y `chpasswd` (nunca como argumento) y la copia en `/run` se borra al terminar; en el CI son aleatorias por ejecución |
+| Paquetes de la ISO desde una instantánea de `snapshot.ubuntu.com` | Un espejo manipulado podría colar paquetes | APT verifica la firma del archivo de Ubuntu (`ubuntu-keyring`) también en la instantánea; la lista de paquetes de cada ISO se publica (`.manifest`) |
