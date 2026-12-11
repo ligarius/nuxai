@@ -5,6 +5,8 @@
 #   1. scripts/release/firmar.sh escribe SHA256SUMS y SHA256SUMS.gpg;
 #   2. scripts/release/verificar.sh acepta la release con la llave pública;
 #   3. verificar.sh rechaza una ISO alterada y una firma de otra llave;
+#   3b. acepta la firma de una subllave de firma y la rechaza si la llave
+#       está revocada (gpgv solo no mira la revocación);
 #   4. firmar.sh se niega a correr en el CI (CI=true).
 # Uso: tests/unit/firma.sh
 set -euo pipefail
@@ -70,6 +72,32 @@ if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo);
     falla "verificar.sh acepta la firma de otra llave"
   else
     ok "verificar.sh rechaza la firma de otra llave"
+  fi
+
+  # Esquema recomendado en docs/security/custodia-llave.md: llave primaria solo
+  # para certificar (fuera de línea) y subllave de firma en el token.
+  gpg --batch --quiet --passphrase "" --quick-gen-key "Nuxai sub <sub@nuxai.invalid>" ed25519 cert never
+  huella_sub="$(gpg --with-colons --list-keys sub@nuxai.invalid | awk -F: "/^fpr/ { print \$10; exit }")"
+  gpg --batch --quiet --passphrase "" --quick-add-key "$huella_sub" ed25519 sign 2y
+  gpg --batch --armor --export sub@nuxai.invalid >"$t/publica-sub.asc"
+  cp -a "$rel" "$t/sub"
+  rm "$t/sub/SHA256SUMS" "$t/sub/SHA256SUMS.gpg"
+  NUXAI_LLAVE=sub@nuxai.invalid /repo/scripts/release/firmar.sh "$t/sub" >/dev/null 2>&1
+  if env -u GNUPGHOME /repo/scripts/release/verificar.sh "$t/sub" "$t/publica-sub.asc" >/dev/null 2>&1; then
+    ok "verificar.sh acepta la firma de la subllave"
+  else
+    falla "verificar.sh rechaza la firma de la subllave"
+  fi
+
+  # Llave comprometida: se publica la llave con su certificado de revocación.
+  # gpgv solo no mira la revocación; verificar.sh tiene que rechazarla.
+  sed "s/^:-----/-----/" "$GNUPGHOME/openpgp-revocs.d/$huella_sub.rev" >"$t/revocacion.asc"
+  gpg --batch --quiet --import "$t/revocacion.asc"
+  gpg --batch --armor --export sub@nuxai.invalid >"$t/publica-revocada.asc"
+  if env -u GNUPGHOME /repo/scripts/release/verificar.sh "$t/sub" "$t/publica-revocada.asc" >"$t/rev.log" 2>&1; then
+    falla "verificar.sh acepta una firma de una llave revocada"
+  else
+    ok "verificar.sh rechaza una firma de una llave revocada"
   fi
 
   if CI=true NUXAI_LLAVE=prueba@nuxai.invalid /repo/scripts/release/firmar.sh "$t/otra" >/dev/null 2>&1; then

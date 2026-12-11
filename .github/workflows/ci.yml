@@ -100,6 +100,21 @@ jobs:
       - name: No borrar un disco con volúmenes activos
         run: tests/unit/disco-en-uso.sh
 
+  disco-en-uso-real:
+    name: Instalador (disco en uso con LUKS2, LVM y swap reales)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cargar device-mapper (dm-crypt para LUKS2, dm-mod para LVM)
+        run: sudo modprobe -a dm_mod dm_crypt
+      - name: No borrar un disco con volúmenes reales activos
+        run: tests/integration/disco-en-uso-real.sh
+
   presupuesto-ram:
     name: Presupuesto de RAM (comprobador)
     runs-on: ubuntu-24.04
