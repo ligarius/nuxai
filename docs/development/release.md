@@ -24,22 +24,21 @@ scripts/release/verificar.sh carpeta-release/ distro/keys/nuxai-release.asc
 scripts/release/verificar.sh carpeta-release/ nuxai-release.asc
 ```
 
-O a mano, con `gpg` y `sha256sum`:
+O a mano, con `gpg` y `sha256sum` (no con `gpgv` solo: da por buena la firma de una llave revocada):
 
 ```sh
-gpg --dearmor -o anillo.gpg nuxai-release.asc
-gpgv --keyring ./anillo.gpg SHA256SUMS.gpg SHA256SUMS
+export GNUPGHOME="$(mktemp -d)"
+gpg --import nuxai-release.asc
+gpg --verify SHA256SUMS.gpg SHA256SUMS   # debe decir "Good signature" y ningún aviso de revocación
 sha256sum --check SHA256SUMS
 ```
 
 ## La llave
 
-- Se genera dentro del token (`gpg --card-edit`, `admin`, `generate`) o se crea fuera y se mueve con `keytocard`, guardando antes una copia cifrada fuera de línea.
-- La llave pública se publica en `distro/keys/nuxai-release.asc` con su huella en este documento.
-- Respaldo y revocación: certificado de revocación (`gpg --gen-revoke`) guardado fuera de línea, separado del respaldo de la llave.
+Estructura (primaria fuera de línea, subllave de firma en el token), respaldo, calendario y qué hacer si se pierde o se compromete: [custodia-llave.md](../security/custodia-llave.md). Se sigue antes de la primera release firmada.
 
 Herramienta elegida: OpenPGP (ADR 0017, aceptado el 2026-12-11). Pendiente: Liga crea la llave en su token y publica la parte pública en `distro/keys/nuxai-release.asc`.
 
 ## Prueba
 
-`tests/unit/firma.sh` firma una release falsa con una llave de usar y tirar y comprueba que la verificación acepta la buena y rechaza una ISO alterada o una firma de otra llave.
+`tests/unit/firma.sh` firma una release falsa con llaves de usar y tirar y comprueba que la verificación acepta la buena y la firmada con una subllave, y rechaza una ISO alterada, una firma de otra llave y una firma de una llave revocada.
