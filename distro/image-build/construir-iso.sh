@@ -13,6 +13,12 @@
 #                   Fija la versión de cada paquete: misma instantánea, mismos paquetes.
 #   NUXAI_VERSION   versión que va en el nombre de la ISO (por defecto la fecha de la instantánea).
 #   NUXAI_MIRROR    espejo base (por defecto https://snapshot.ubuntu.com/ubuntu/$NUXAI_SNAPSHOT).
+#                   Con otro espejo la ISO NO queda anclada a la instantánea.
+#   NUXAI_POOL_RAPIDO  espejo rápido solo para los .deb (por ejemplo
+#                   http://azure.archive.ubuntu.com/ubuntu en GitHub). Los índices
+#                   firmados siguen saliendo de la instantánea, así que la ISO
+#                   queda anclada a ella (espejo-anclado.py). No se combina con
+#                   NUXAI_MIRROR.
 set -euo pipefail
 
 repo="$(cd "${1:?falta la ruta del repositorio}" && pwd)"
@@ -37,14 +43,26 @@ trabajo="$(mktemp -d /var/tmp/nuxai-iso.XXXXXX)"
 raiz="$trabajo/raiz"
 iso="$trabajo/iso"
 arranque="$trabajo/arranque"
-trap 'rm -rf "$trabajo"' EXIT
+espejo_pid=""
+limpiar() {
+  if [ -n "$espejo_pid" ]; then
+    kill "$espejo_pid" 2>/dev/null || true
+    wait "$espejo_pid" 2>/dev/null || true
+  fi
+  rm -rf "$trabajo"
+}
+trap limpiar EXIT
 
 paso() { echo "[construir-iso] $*"; }
 
 # Lee listas de paquetes: un paquete por línea, "#" comenta.
 leer_lista() { sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$@"; }
 
-paso "instantánea $snapshot, espejo $mirror"
+if [ -n "${NUXAI_POOL_RAPIDO:-}" ] && [ -n "${NUXAI_MIRROR:-}" ]; then
+  echo "NUXAI_POOL_RAPIDO y NUXAI_MIRROR no se combinan: con NUXAI_MIRROR la ISO no queda anclada" >&2
+  exit 2
+fi
+paso "instantánea $snapshot, espejo $mirror${NUXAI_POOL_RAPIDO:+ (paquetes desde $NUXAI_POOL_RAPIDO)}"
 export DEBIAN_FRONTEND=noninteractive
 
 # 1. Herramientas de construcción (del archivo de Ubuntu, nada externo).
@@ -61,6 +79,20 @@ if [ -f /etc/nuxai-ca-extra.crt ]; then
   cat /etc/ssl/certs/ca-certificates.crt /etc/nuxai-ca-extra.crt >"$trabajo/ca.crt"
   opciones_apt+=(-o "Acquire::https::CAInfo=$trabajo/ca.crt")
   paso "usando un certificado adicional para descargar"
+fi
+
+# Índices de la instantánea y paquetes del espejo rápido (ver espejo-anclado.py).
+if [ -n "${NUXAI_POOL_RAPIDO:-}" ]; then
+  puerto=8765
+  ca_espejo=()
+  if [ -f "$trabajo/ca.crt" ]; then ca_espejo=("$trabajo/ca.crt"); fi
+  python3 "$repo/distro/image-build/espejo-anclado.py" "$puerto" "$mirror" "$NUXAI_POOL_RAPIDO" "${ca_espejo[@]}" &
+  espejo_pid=$!
+  for _ in $(seq 1 50); do
+    if python3 -c "import socket; socket.create_connection(('127.0.0.1', $puerto), 1)" 2>/dev/null; then break; fi
+    sleep 0.2
+  done
+  mirror="http://127.0.0.1:$puerto"
 fi
 
 # 2. Raíz del sistema.
