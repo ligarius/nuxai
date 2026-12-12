@@ -43,6 +43,7 @@ jobs:
             echo "::endgroup::"
           done < scripts/bench/candidatos.txt
           echo "candidatos que no se pudieron medir: $fallos"
+          [ "$fallos" -eq 0 ]
       - name: Resumen
         if: always()
         run: |
