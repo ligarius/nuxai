@@ -1,0 +1,6 @@
+# Egresos permitidos a los servicios de nuxai.slice (ADR 0014).
+# Formato: <unidad> <ip o red> <tcp|udp> <puerto>   # motivo
+# En modo offline estricto esta lista se ignora: cero egreso.
+#
+# Sprint 4: ningún servicio tiene egreso permitido. El router (S6) y el
+# Model Manager (S7) añadirán sus entradas con su ADR.
