@@ -16,4 +16,9 @@ Before=slices.target
 MemoryAccounting=yes
 MemoryHigh=65%
 MemoryMax=70%
+# Sin swap para el slice: la RAM que zram usa para comprimir no se cobra al
+# cgroup que la llena, así que un motor desbocado podría agotar la memoria
+# del sistema a través de zram y llevarse el escritorio. Los pesos del
+# modelo van mapeados desde el archivo y no necesitan swap.
+MemorySwapMax=0
 ManagedOOMMemoryPressure=kill
