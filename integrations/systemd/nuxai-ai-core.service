@@ -18,7 +18,7 @@ Restart=on-failure
 RestartSec=2
 
 # Memoria (ADR 0018): ~4 MB de RSS medidos; margen para peticiones grandes.
-MemoryHigh=48M
+# Sin MemoryHigh=: frena el proceso en vez de matarlo (ver nuxai.slice).
 MemoryMax=64M
 
 # Red (ADR 0014): ningún egreso y ni siquiera sockets de red.

@@ -13,6 +13,8 @@ on:
       - "tests/installation/instalar-iso-qemu.sh"
       - "tests/installation/rollback-test.sh"
       - "tests/performance/**"
+      - "tests/integration/oom-escritorio.sh"
+      - "integrations/systemd/**"
       - ".github/workflows/instalacion.yml"
   schedule:
     - cron: "47 4 * * *"
@@ -94,9 +96,9 @@ jobs:
       - name: Volver atrás tras una actualización rota (BIOS)
         run: tests/installation/rollback-test.sh bios
 
-      - name: RAM en reposo (5 arranques) y presión de memoria sin swap y con zram (BIOS, 4 GB)
+      - name: RAM en reposo (5 arranques), presión sin swap y con zram, y OOM en el slice de IA (BIOS, 4 GB)
         run: |
-          tests/performance/ram-vm.sh --presion bios
+          tests/performance/ram-vm.sh --presion --oom bios
           cat out/ram-vm/resultado.txt
 
       - name: Presupuesto de RAM (ADR 0018)
