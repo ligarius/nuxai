@@ -2,11 +2,16 @@
 #
 # Todo lo que corre aquí está cubierto por la prueba de egreso
 # (tests/security/egreso-test.sh) y la de escucha (escucha-test.sh).
-# Ante presión de memoria, systemd-oomd mata dentro de este slice antes
-# que tocar la sesión gráfica.
+# Si el slice llega a MemoryMax=, el núcleo mata dentro de él y no toca la
+# sesión gráfica (tests/integration/oom-escritorio.sh, #64).
 #
-# Los porcentajes son iniciales y se ajustan con la medición de #64; con
-# 4 GB dejan ~1,2 GB fuera del slice para el escritorio (~500 MiB medidos).
+# El porcentaje es inicial y se ajusta con la medición del motor (S5); con
+# 4 GB deja ~1,2 GB fuera del slice para el escritorio (~500 MiB medidos).
+#
+# Sin MemoryHigh=: en la VM de 4 GB un proceso desbocado se quedó frenado
+# 10 minutos en MemoryHigh=65 % sin llegar al OOM (CI de #114). Sin
+# systemd-oomd en la imagen nadie lo mata ahí; mejor que muera y el gateway
+# lo vuelva a cargar (ADR 0019).
 [Unit]
 Description=Servicios de IA de Nuxai
 Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0018-presupuestos-de-recursos-y-oom.md
@@ -14,11 +19,11 @@ Before=slices.target
 
 [Slice]
 MemoryAccounting=yes
-MemoryHigh=65%
 MemoryMax=70%
 # Sin swap para el slice: la RAM que zram usa para comprimir no se cobra al
 # cgroup que la llena, así que un motor desbocado podría agotar la memoria
 # del sistema a través de zram y llevarse el escritorio. Los pesos del
 # modelo van mapeados desde el archivo y no necesitan swap.
 MemorySwapMax=0
+# Solo actúa si systemd-oomd está instalado (hoy no está en la imagen).
 ManagedOOMMemoryPressure=kill
