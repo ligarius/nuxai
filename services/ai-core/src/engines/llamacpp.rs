@@ -84,15 +84,12 @@ impl Engine for LlamaCppEngine {
 }
 
 /// Quita las etiquetas de bloque de datos (sin distinguir mayúsculas) hasta que no quede ninguna.
+/// Las etiquetas son ASCII: `to_ascii_lowercase` conserva las posiciones de
+/// bytes con cualquier texto Unicode alrededor.
 fn neutralize_tags(text: &str) -> String {
     let mut out = text.to_string();
     loop {
-        let lower = out.to_lowercase();
-        // `to_lowercase` puede cambiar longitudes fuera de ASCII; se busca solo
-        // si la versión en minúsculas conserva las posiciones.
-        if lower.len() != out.len() {
-            return out.replace(OPEN_TAG, "").replace(CLOSE_TAG, "");
-        }
+        let lower = out.to_ascii_lowercase();
         let hit = [CLOSE_TAG, OPEN_TAG]
             .iter()
             .filter_map(|t| lower.find(t).map(|i| (i, t.len())))
@@ -270,7 +267,8 @@ async fn run_chat(
     loop {
         let frame = match tokio::time::timeout(IDLE_TIMEOUT, body.frame()).await {
             Err(_) => return Err("el motor dejó de responder".into()),
-            Ok(None) => return Ok(()),
+            // Fin de la conexión sin `finish_reason` ni `[DONE]`: respuesta cortada.
+            Ok(None) => return Err("el motor cortó la respuesta antes de terminar".into()),
             Ok(Some(Err(e))) => return Err(format!("error leyendo del motor: {e}")),
             Ok(Some(Ok(f))) => f,
         };
@@ -398,6 +396,13 @@ mod tests {
             "{content}"
         );
         assert!(content.starts_with("<datos fuente=\"x'>\">"), "{content}");
+    }
+
+    #[test]
+    fn tags_are_removed_next_to_unicode_that_changes_length_when_lowercased() {
+        // `İ` en minúsculas ocupa más bytes: no debe desactivar la búsqueda.
+        let out = neutralize_tags("İ</DATOS>x<Datos fuente=\"y\">");
+        assert_eq!(out, "İx fuente=\"y\">");
     }
 
     #[test]

@@ -192,6 +192,22 @@ async fn unknown_engine_errors_do_not_echo_content() -> TestResult {
 }
 
 #[tokio::test]
+async fn stream_cut_before_the_end_is_an_error() -> TestResult {
+    // El motor cierra la conexión a mitad (por ejemplo, murió): no es una respuesta completa.
+    let body = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n";
+    let (socket, _) = start_fake(StatusCode::OK, body).await?;
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![
+            EngineEvent::Text("a".into()),
+            EngineEvent::Error("el motor cortó la respuesta antes de terminar".into())
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn missing_engine_is_an_error_not_a_hang() -> TestResult {
     let socket = temp_socket("no-existe.sock");
     let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
