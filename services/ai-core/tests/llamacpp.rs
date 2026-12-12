@@ -49,12 +49,13 @@ async fn completions(State(fake): State<Fake>, body: String) -> Response {
         .unwrap_or_default()
 }
 
+/// Directorio único por prueba: las pruebas corren en paralelo y la hora sola
+/// puede repetirse (dos pruebas con el mismo socket dan AddrInUse).
 fn temp_socket(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("nuxai-llama-{}-{nanos}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("nuxai-llama-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     dir.join(name)
 }
