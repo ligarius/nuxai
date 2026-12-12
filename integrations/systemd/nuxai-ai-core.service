@@ -1,0 +1,55 @@
+# AI Gateway de Nuxai (ADR 0021). Sin root, sin red y con límite de RAM.
+# Socket: /run/nuxai/ai-core/gateway.sock (0660, grupo nuxai)
+# Token:  /run/nuxai/ai-core/token        (0640, grupo nuxai)
+[Unit]
+Description=AI Gateway de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0021-arquitectura-del-ai-gateway.md
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/nuxai/nuxai-ai-core
+User=nuxai-ai
+Group=nuxai
+Slice=nuxai.slice
+RuntimeDirectory=nuxai/ai-core
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=on-failure
+RestartSec=2
+
+# Memoria (ADR 0018): ~4 MB de RSS medidos; margen para peticiones grandes.
+MemoryHigh=48M
+MemoryMax=64M
+
+# Red (ADR 0014): ningún egreso y ni siquiera sockets de red.
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# Endurecimiento (systemd.exec(5) de systemd 259).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

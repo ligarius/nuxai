@@ -1,0 +1,19 @@
+# Slice de los servicios de IA de Nuxai (ADR 0014, ADR 0018, ADR 0021).
+#
+# Todo lo que corre aquí está cubierto por la prueba de egreso
+# (tests/security/egreso-test.sh) y la de escucha (escucha-test.sh).
+# Ante presión de memoria, systemd-oomd mata dentro de este slice antes
+# que tocar la sesión gráfica.
+#
+# Los porcentajes son iniciales y se ajustan con la medición de #64; con
+# 4 GB dejan ~1,2 GB fuera del slice para el escritorio (~500 MiB medidos).
+[Unit]
+Description=Servicios de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0018-presupuestos-de-recursos-y-oom.md
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes
+MemoryHigh=65%
+MemoryMax=70%
+ManagedOOMMemoryPressure=kill
