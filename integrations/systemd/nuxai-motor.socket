@@ -12,6 +12,9 @@ SocketGroup=nuxai
 SocketMode=0600
 DirectoryMode=0755
 Accept=no
+# Sin esto systemd activaría nuxai-motor.service (mismo nombre), que no sabe
+# usar un socket heredado; la conexión la recibe el puente.
+Service=nuxai-motor-proxy.service
 
 [Install]
 WantedBy=sockets.target

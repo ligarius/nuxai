@@ -131,7 +131,9 @@ UNIT
   else
     falla "el motor sigue activo tras la inactividad"; diagnostico
   fi
-  echo "memoria del slice nuxai: $(( $(cat /sys/fs/cgroup/nuxai.slice/memory.current) / 1048576 )) MiB"
+  if [ -r /sys/fs/cgroup/nuxai.slice/memory.current ]; then
+    echo "memoria del slice nuxai: $(( $(cat /sys/fs/cgroup/nuxai.slice/memory.current) / 1048576 )) MiB"
+  fi
 
   # 5. La siguiente petición lo vuelve a arrancar.
   codigo=$(pedir)
