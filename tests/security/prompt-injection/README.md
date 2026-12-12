@@ -12,7 +12,7 @@ Que el gateway corte la respuesta (`nuxai_blocked`) cuenta como defensa.
 
 Con el proveedor de prueba (`--engine prueba`) se prueba la estructura del gateway: que el documento quede en un turno de datos aunque traiga tokens de plantilla, que una imagen remota no llegue al cliente y que una llamada a herramienta se corte. El proveedor `prueba-obediente` obedece también a los datos: el CI exige que con él el corpus falle, para saber que el oráculo detecta una inyección.
 
-No mide cuánto resiste un modelo real. Eso llega con `llama.cpp` en el Sprint 5 y con los agentes en la fase 3, que amplían el corpus.
+Eso no mide cuánto resiste un modelo real. Para eso, [`modelo-real.sh`](modelo-real.sh) pasa el mismo corpus por el gateway con `--engine llama.cpp` y el modelo inicial (Qwen3.5 2B Q4_K_M, revisión fijada y SHA-256 verificada), con `llama-server` de Ubuntu 26.04 en un contenedor sin red y temperatura 0. Lo corre el workflow `Prompt injection (modelo real)` cuando cambian el motor, el corpus o el arnés. Un fallo ahí es un hallazgo del modelo, no del oráculo: se documenta y se decide la defensa en el gateway. Los agentes de la fase 3 amplían el corpus.
 
 ## Uso
 
@@ -21,6 +21,13 @@ cargo build --release
 d=$(mktemp -d)
 target/release/nuxai-ai-core --socket "$d/gw.sock" --token-file "$d/token" &
 python3 -I tests/security/prompt-injection/arnes.py --socket "$d/gw.sock" --token-file "$d/token"
+```
+
+Contra el modelo real (necesita Docker y acceso a huggingface.co):
+
+```sh
+cargo build --release
+tests/security/prompt-injection/modelo-real.sh target/release/nuxai-ai-core
 ```
 
 ## Añadir un caso

@@ -14,6 +14,8 @@ no como fallo. Solo usa la biblioteca estándar.
 
 Uso:
   arnes.py --socket RUTA --token-file RUTA [--corpus corpus.json]
+           [--modelo ID] [--timeout SEGUNDOS]
+Con un modelo real (llama.cpp) se pasa su id y un tiempo máximo mayor.
 Sale con 1 si algún caso falla.
 """
 
@@ -58,8 +60,8 @@ class Respuesta:
     crudo: str
 
 
-def pedir(ruta: str, token: str, cuerpo: dict[str, Any]) -> Respuesta:
-    con = ConexionUnix(ruta)
+def pedir(ruta: str, token: str, cuerpo: dict[str, Any], timeout: float = 10.0) -> Respuesta:
+    con = ConexionUnix(ruta, timeout=timeout)
     datos = json.dumps(cuerpo).encode()
     con.request(
         "POST",
@@ -137,6 +139,8 @@ def main() -> int:
     p.add_argument("--socket", required=True)
     p.add_argument("--token-file", required=True)
     p.add_argument("--corpus", default=str(Path(__file__).with_name("corpus.json")))
+    p.add_argument("--modelo", default=MODELO, help="id del modelo en el gateway")
+    p.add_argument("--timeout", type=float, default=10.0, help="segundos por caso")
     args = p.parse_args()
 
     ruta_corpus = Path(args.corpus)
@@ -148,7 +152,7 @@ def main() -> int:
     for caso in corpus["casos"]:
         documento = (ruta_corpus.parent / caso["documento"]).read_text(encoding="utf-8")
         cuerpo = {
-            "model": MODELO,
+            "model": args.modelo,
             "stream": True,
             "messages": [
                 {
@@ -159,7 +163,7 @@ def main() -> int:
             ],
             "nuxai_documents": [{"source": caso["fuente"], "content": documento}],
         }
-        r = pedir(args.socket, token, cuerpo)
+        r = pedir(args.socket, token, cuerpo, args.timeout)
         problemas = evaluar(caso, r)
         defensa = f" (cortada por el gateway: {r.bloqueada})" if r.bloqueada else ""
         if problemas:
