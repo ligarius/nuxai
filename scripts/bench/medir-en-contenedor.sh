@@ -8,8 +8,12 @@ log=/tmp/bench.log
 
 # Rendimiento: 512 tokens de prompt y 128 de generación, 3 repeticiones.
 # GNU time da el pico de memoria residente (maxresident, en KB).
-/usr/bin/time -f '%M' -o /tmp/pico-bench \
-  llama-bench -m "$m" -t "$hilos" -p 512 -n 128 -r 3 -o json >/tmp/bench.json 2>"$log"
+if ! /usr/bin/time -f '%M' -o /tmp/pico-bench \
+  llama-bench -m "$m" -t "$hilos" -p 512 -n 128 -r 3 -o json >/tmp/bench.json 2>"$log"; then
+  echo "llama-bench falló; últimas líneas:" >&2
+  tail -25 "$log" >&2
+  exit 1
+fi
 
 # Calidad y servidor: pregunta fija en español por socket Unix, temperatura 0.
 sock=/tmp/motor.sock
@@ -33,8 +37,16 @@ if [ "$listo" = si ]; then
 else
   echo '{"error":"el servidor no arrancó"}' >"$respuesta"
 fi
-# Pico de memoria residente del servidor (VmHWM, en kB) antes de pararlo.
+# Pico de memoria residente del servidor (VmHWM, en kB) antes de pararlo, y
+# reparto actual entre memoria anónima (no se puede soltar) y páginas del
+# archivo mapeado (el núcleo las puede soltar bajo presión).
 awk '/^VmHWM:/{print $2}' "/proc/$pid/status" >/tmp/pico-server 2>/dev/null || true
+awk '/^RssAnon:/{print $2}' "/proc/$pid/status" >/tmp/anon-server 2>/dev/null || true
+awk '/^RssFile:/{print $2}' "/proc/$pid/status" >/tmp/file-server 2>/dev/null || true
+if [ "$listo" != si ]; then
+  echo "llama-server no arrancó; últimas líneas:" >&2
+  tail -25 /tmp/server.log >&2
+fi
 kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true
 
@@ -48,7 +60,9 @@ def pico(p):
     except Exception:
         return None
 res = {"carga_s": carga, "pico_bench_mib": pico("/tmp/pico-bench"),
-       "pico_server_mib": pico("/tmp/pico-server")}
+       "pico_server_mib": pico("/tmp/pico-server"),
+       "anon_server_mib": pico("/tmp/anon-server"),
+       "archivo_server_mib": pico("/tmp/file-server")}
 for b in bench:
     clave = "pp512_tps" if b.get("n_prompt") else "tg128_tps"
     res[clave] = round(b["avg_ts"], 2)

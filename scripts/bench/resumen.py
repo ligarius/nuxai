@@ -28,6 +28,7 @@ def main() -> int:
                 f"| {r['archivo']} | {r['licencia']} | {mb} | {nombre} | "
                 f"{celda(p, 'pp512_tps')} | {celda(p, 'tg128_tps')} | "
                 f"{celda(p, 'pico_bench_mib')} | {celda(p, 'pico_server_mib')} | "
+                f"{celda(p, 'anon_server_mib')} | "
                 f"{celda(p, 'carga_s')} | {estado} |"
             )
         p8 = r["perfiles"].get("8g_4cpu", {})
@@ -37,8 +38,8 @@ def main() -> int:
             f"sha256 `{r['sha256']}`\n\n> " + texto.replace("\n", "\n> ")
         )
     print("| Archivo | Licencia | MiB | Perfil | prompt t/s | gen t/s | pico bench MiB "
-          "| pico servidor MiB | carga s | estado |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+          "| pico servidor MiB | anónima servidor MiB | carga s | estado |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     print("\n".join(filas))
     print("\n## Respuesta a la pregunta fija (perfil 8 GB, temperatura 0)\n")
     print("\n\n".join(respuestas))
