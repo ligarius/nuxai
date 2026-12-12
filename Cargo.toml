@@ -1,0 +1,11 @@
+# Espacio de trabajo de Rust de Nuxai (servicios de sistema).
+[workspace]
+resolver = "3"
+members = ["services/ai-core"]
+
+[workspace.package]
+edition = "2024"
+# rustc de Ubuntu 26.04 (paquete rustc 1.93.1ubuntu1): el código tiene que
+# compilar con la cadena de la distro para empaquetarse después.
+rust-version = "1.93"
+license = "GPL-3.0-only"
