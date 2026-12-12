@@ -47,10 +47,10 @@ DOCKERFILE
 d=$(mktemp -d)
 chmod 0777 "$d"
 nombre=nuxai-motor-corpus
-# shellcheck disable=SC2329  # se llama desde trap
+# shellcheck disable=SC2317,SC2329  # se invoca desde trap
 limpiar() {
   "${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true
-  [ -n "${pid_gw:-}" ] && kill "$pid_gw" 2>/dev/null || true
+  if [ -n "${pid_gw:-}" ]; then kill "$pid_gw" 2>/dev/null || true; fi
   rm -rf "$d"
 }
 trap limpiar EXIT
