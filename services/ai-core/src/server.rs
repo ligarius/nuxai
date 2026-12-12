@@ -84,7 +84,11 @@ fn authorize(state: &AppState, headers: &HeaderMap) -> Result<(), Response> {
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Json<Value> {
-    Json(json!({ "status": "ok", "engine": state.engine.id() }))
+    Json(json!({
+        "status": "ok",
+        "engine": state.engine.id(),
+        "engine_state": state.engine.state(),
+    }))
 }
 
 async fn models(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {

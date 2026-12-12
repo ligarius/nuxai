@@ -75,3 +75,5 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/integration/motor-llamacpp.sh target/release/nuxai-ai-core
+      - name: Motor bajo demanda con systemd 259 (carga, un solo motor, descarga por inactividad)
+        run: tests/integration/motor-bajo-demanda.sh target/release/nuxai-ai-core

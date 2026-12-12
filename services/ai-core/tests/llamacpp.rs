@@ -3,6 +3,7 @@
 //! `llama-server` real de Ubuntu 26.04 está en `tests/integration/motor-llamacpp.sh`.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -23,9 +24,21 @@ struct Fake {
     status: StatusCode,
     body: &'static str,
     seen: Arc<Mutex<Option<Value>>>,
+    /// Respuestas 503 "Loading model" antes de contestar de verdad.
+    loading: Arc<AtomicUsize>,
 }
 
 async fn completions(State(fake): State<Fake>, body: String) -> Response {
+    if fake
+        .loading
+        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+        .is_ok()
+    {
+        return Response::builder()
+            .status(StatusCode::SERVICE_UNAVAILABLE)
+            .body(Body::from("{\"error\":{\"message\":\"Loading model\"}}"))
+            .unwrap_or_default();
+    }
     if let Ok(mut seen) = fake.seen.lock() {
         *seen = serde_json::from_str(&body).ok();
     }
@@ -36,12 +49,13 @@ async fn completions(State(fake): State<Fake>, body: String) -> Response {
         .unwrap_or_default()
 }
 
+/// Directorio único por prueba: las pruebas corren en paralelo y la hora sola
+/// puede repetirse (dos pruebas con el mismo socket dan AddrInUse).
 fn temp_socket(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("nuxai-llama-{}-{nanos}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("nuxai-llama-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     dir.join(name)
 }
@@ -49,6 +63,14 @@ fn temp_socket(name: &str) -> PathBuf {
 async fn start_fake(
     status: StatusCode,
     body: &'static str,
+) -> Result<(PathBuf, Arc<Mutex<Option<Value>>>), Box<dyn std::error::Error>> {
+    start_fake_loading(status, body, 0).await
+}
+
+async fn start_fake_loading(
+    status: StatusCode,
+    body: &'static str,
+    loading: usize,
 ) -> Result<(PathBuf, Arc<Mutex<Option<Value>>>), Box<dyn std::error::Error>> {
     let socket = temp_socket("motor.sock");
     let listener = UnixListener::bind(&socket)?;
@@ -59,6 +81,7 @@ async fn start_fake(
             status,
             body,
             seen: seen.clone(),
+            loading: Arc::new(AtomicUsize::new(loading)),
         });
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
@@ -143,18 +166,34 @@ async fn engine_error_in_stream_ends_with_error() -> TestResult {
 }
 
 #[tokio::test]
-async fn loading_model_is_reported() -> TestResult {
-    let (socket, _) = start_fake(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "{\"error\":{\"message\":\"Loading model\"}}",
-    )
-    .await?;
-    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+async fn waits_while_the_model_loads_and_reports_it() -> TestResult {
+    // Tres 503 "Loading model" y después la respuesta: el motor espera,
+    // informa `cargando` mientras tanto y vuelve a `listo`.
+    let (socket, _) = start_fake_loading(StatusCode::OK, STREAM, 3).await?;
+    let engine = LlamaCppEngine::new(&socket, "modelo");
+    assert_eq!(engine.state(), "listo");
+    let mut rx = engine.chat(request());
+    let mut saw_loading = false;
+    let mut events = Vec::new();
+    loop {
+        tokio::select! {
+            e = rx.recv() => match e {
+                Some(e) => events.push(e),
+                None => break,
+            },
+            _ = tokio::time::sleep(std::time::Duration::from_millis(20)) => {
+                saw_loading |= engine.state() == "cargando";
+            }
+        }
+    }
+    assert!(saw_loading, "no se vio el estado cargando");
+    assert_eq!(engine.state(), "listo");
     assert_eq!(
         events,
-        vec![EngineEvent::Error(
-            "el motor está cargando el modelo".into()
-        )]
+        vec![
+            EngineEvent::Text("Ho".into()),
+            EngineEvent::Text("la".into())
+        ]
     );
     Ok(())
 }

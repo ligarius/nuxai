@@ -126,7 +126,9 @@ async fn health_needs_no_token_but_api_does() -> TestResult {
     let gw = start(Obedience::TrustedRolesOnly).await?;
     let (status, _, body) = request(&gw, "GET", "/health", None, None).await?;
     assert_eq!(status, 200);
-    assert!(body.contains("\"ok\""));
+    let v: Value = serde_json::from_str(&body)?;
+    assert_eq!(v["status"], "ok");
+    assert_eq!(v["engine_state"], "listo");
     for token in [None, Some("malo")] {
         let (status, _, body) = request(&gw, "GET", "/v1/models", token, None).await?;
         assert_eq!(status, 401);
