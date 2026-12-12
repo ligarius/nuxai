@@ -1,4 +1,5 @@
-//! Motores disponibles. En el Sprint 4 solo el proveedor de prueba;
-//! `llama.cpp` llega en el Sprint 5 (ADR 0012).
+//! Motores disponibles: el proveedor de prueba y `llama.cpp` (Sprint 5,
+//! ADR 0012). Otros motores llegan en la fase 6.
 
+pub mod llamacpp;
 pub mod prueba;

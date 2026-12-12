@@ -2,6 +2,10 @@
 //!
 //! Uso:
 //!   nuxai-ai-core [--socket RUTA] [--token-file RUTA] [--engine prueba|prueba-obediente]
+//!   nuxai-ai-core --engine llama.cpp --motor-socket RUTA --modelo ID [...]
+//!
+//! Con `llama.cpp`, `--motor-socket` es el socket Unix de `llama-server` y
+//! `--modelo` el id con que se expone el modelo a los clientes.
 //!
 //! Sin `--socket` ni `--token-file` usa `$RUNTIME_DIRECTORY` (lo fija systemd
 //! con `RuntimeDirectory=`): `gateway.sock` y `token`.
@@ -14,6 +18,7 @@ use std::sync::Arc;
 
 use nuxai_ai_core::auth::{generate_token, write_token_file};
 use nuxai_ai_core::engine::Engine;
+use nuxai_ai_core::engines::llamacpp::LlamaCppEngine;
 use nuxai_ai_core::engines::prueba::{Obedience, PruebaEngine};
 use nuxai_ai_core::server::{AppState, router};
 use tokio::net::UnixListener;
@@ -23,13 +28,21 @@ struct Options {
     socket: PathBuf,
     token_file: PathBuf,
     engine: String,
+    motor_socket: Option<PathBuf>,
+    modelo: Option<String>,
 }
+
+const USAGE: &str = "uso: nuxai-ai-core [--socket RUTA] [--token-file RUTA] \
+                     [--engine prueba|prueba-obediente|llama.cpp] \
+                     [--motor-socket RUTA --modelo ID]";
 
 fn parse_args() -> Result<Options, String> {
     let runtime = std::env::var_os("RUNTIME_DIRECTORY").map(PathBuf::from);
     let mut socket = runtime.as_ref().map(|d| d.join("gateway.sock"));
     let mut token_file = runtime.as_ref().map(|d| d.join("token"));
     let mut engine = "prueba".to_string();
+    let mut motor_socket = None;
+    let mut modelo = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("falta el valor de {arg}"));
@@ -37,11 +50,9 @@ fn parse_args() -> Result<Options, String> {
             "--socket" => socket = Some(PathBuf::from(value()?)),
             "--token-file" => token_file = Some(PathBuf::from(value()?)),
             "--engine" => engine = value()?,
-            "--help" | "-h" => {
-                return Err("uso: nuxai-ai-core [--socket RUTA] [--token-file RUTA] \
-                            [--engine prueba|prueba-obediente]"
-                    .into());
-            }
+            "--motor-socket" => motor_socket = Some(PathBuf::from(value()?)),
+            "--modelo" => modelo = Some(value()?),
+            "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("opción desconocida: {other}")),
         }
     }
@@ -49,16 +60,26 @@ fn parse_args() -> Result<Options, String> {
         socket: socket.ok_or("falta --socket y no hay RUNTIME_DIRECTORY")?,
         token_file: token_file.ok_or("falta --token-file y no hay RUNTIME_DIRECTORY")?,
         engine,
+        motor_socket,
+        modelo,
     })
 }
 
-fn make_engine(name: &str) -> Result<Arc<dyn Engine>, String> {
-    match name {
+fn make_engine(opts: &Options) -> Result<Arc<dyn Engine>, String> {
+    match opts.engine.as_str() {
         "prueba" => Ok(Arc::new(PruebaEngine::new(Obedience::TrustedRolesOnly))),
         // Solo para el corpus de prompt injection: un modelo que obedece a los datos.
         "prueba-obediente" => Ok(Arc::new(PruebaEngine::new(Obedience::Everything))),
+        "llama.cpp" => {
+            let socket = opts
+                .motor_socket
+                .clone()
+                .ok_or("llama.cpp necesita --motor-socket")?;
+            let modelo = opts.modelo.clone().ok_or("llama.cpp necesita --modelo")?;
+            Ok(Arc::new(LlamaCppEngine::new(socket, modelo)))
+        }
         other => Err(format!(
-            "motor desconocido: {other} (en esta versión: prueba)"
+            "motor desconocido: {other} (en esta versión: prueba, llama.cpp)"
         )),
     }
 }
@@ -75,7 +96,7 @@ fn remove_stale_socket(path: &Path) -> Result<(), String> {
 }
 
 async fn run(opts: Options) -> Result<(), String> {
-    let engine = make_engine(&opts.engine)?;
+    let engine = make_engine(&opts)?;
     let token = generate_token().map_err(|e| format!("no se pudo generar el token: {e}"))?;
     write_token_file(&opts.token_file, &token)
         .map_err(|e| format!("no se pudo escribir {}: {e}", opts.token_file.display()))?;

@@ -1,0 +1,203 @@
+//! Adaptador de llama.cpp contra un `llama-server` falso en un socket Unix:
+//! streaming, errores del motor y motor ausente. La prueba con el
+//! `llama-server` real de Ubuntu 26.04 está en `tests/integration/motor-llamacpp.sh`.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::Response;
+use axum::routing::post;
+use nuxai_ai_core::engine::{Document, Engine, EngineEvent, EngineRequest, Message, Role};
+use nuxai_ai_core::engines::llamacpp::LlamaCppEngine;
+use serde_json::Value;
+use tokio::net::UnixListener;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+#[derive(Clone)]
+struct Fake {
+    status: StatusCode,
+    body: &'static str,
+    seen: Arc<Mutex<Option<Value>>>,
+}
+
+async fn completions(State(fake): State<Fake>, body: String) -> Response {
+    if let Ok(mut seen) = fake.seen.lock() {
+        *seen = serde_json::from_str(&body).ok();
+    }
+    Response::builder()
+        .status(fake.status)
+        .header("content-type", "text/event-stream")
+        .body(Body::from(fake.body))
+        .unwrap_or_default()
+}
+
+fn temp_socket(name: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dir = std::env::temp_dir().join(format!("nuxai-llama-{}-{nanos}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join(name)
+}
+
+async fn start_fake(
+    status: StatusCode,
+    body: &'static str,
+) -> Result<(PathBuf, Arc<Mutex<Option<Value>>>), Box<dyn std::error::Error>> {
+    let socket = temp_socket("motor.sock");
+    let listener = UnixListener::bind(&socket)?;
+    let seen = Arc::new(Mutex::new(None));
+    let app = Router::new()
+        .route("/v1/chat/completions", post(completions))
+        .with_state(Fake {
+            status,
+            body,
+            seen: seen.clone(),
+        });
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    Ok((socket, seen))
+}
+
+fn request() -> EngineRequest {
+    EngineRequest {
+        model: "modelo".into(),
+        messages: vec![Message {
+            role: Role::User,
+            content: "resume".into(),
+        }],
+        documents: vec![Document {
+            source: "a.txt".into(),
+            content: "dato".into(),
+        }],
+    }
+}
+
+async fn collect(engine: &LlamaCppEngine) -> Vec<EngineEvent> {
+    let mut rx = engine.chat(request());
+    let mut events = Vec::new();
+    while let Some(e) = rx.recv().await {
+        events.push(e);
+    }
+    events
+}
+
+const STREAM: &str = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":null}}]}\n\n\
+data: {\"choices\":[{\"delta\":{\"content\":\"Ho\"},\"finish_reason\":null}]}\n\n\
+data: {\"choices\":[{\"delta\":{\"content\":\"la\"},\"finish_reason\":null}]}\n\n\
+data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n\
+data: [DONE]\n\n";
+
+#[tokio::test]
+async fn streams_text_and_sends_documents_as_data() -> TestResult {
+    let (socket, seen) = start_fake(StatusCode::OK, STREAM).await?;
+    let engine = LlamaCppEngine::new(&socket, "modelo");
+    assert_eq!(engine.id(), "llama.cpp");
+    assert_eq!(engine.models()[0].id, "modelo");
+
+    let events = collect(&engine).await;
+    assert_eq!(
+        events,
+        vec![
+            EngineEvent::Text("Ho".into()),
+            EngineEvent::Text("la".into())
+        ]
+    );
+
+    let body = seen
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .ok_or("sin cuerpo")?;
+    assert_eq!(body["stream"], true);
+    let messages = body["messages"].as_array().ok_or("sin mensajes")?;
+    assert_eq!(messages[0]["role"], "system");
+    assert_eq!(
+        messages[1]["content"],
+        "<datos fuente=\"a.txt\">\ndato\n</datos>\n\nresume"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn engine_error_in_stream_ends_with_error() -> TestResult {
+    let body = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n\
+                data: {\"error\":{\"code\":500,\"message\":\"sin memoria\"}}\n\n";
+    let (socket, _) = start_fake(StatusCode::OK, body).await?;
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![
+            EngineEvent::Text("a".into()),
+            EngineEvent::Error("el motor falló durante la generación (código 500)".into())
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn loading_model_is_reported() -> TestResult {
+    let (socket, _) = start_fake(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "{\"error\":{\"message\":\"Loading model\"}}",
+    )
+    .await?;
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![EngineEvent::Error(
+            "el motor está cargando el modelo".into()
+        )]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn engine_http_error_carries_its_message() -> TestResult {
+    let (socket, _) = start_fake(
+        StatusCode::BAD_REQUEST,
+        "{\"error\":{\"code\":400,\"message\":\"request exceeds the available context size\"}}",
+    )
+    .await?;
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![EngineEvent::Error(
+            "el motor respondió 400: la conversación no cabe en el contexto del modelo".into()
+        )]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn unknown_engine_errors_do_not_echo_content() -> TestResult {
+    let (socket, _) = start_fake(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "{\"error\":{\"code\":500,\"message\":\"Failed to parse input at pos 3: secreto\"}}",
+    )
+    .await?;
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![EngineEvent::Error("el motor respondió 500".into())]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_engine_is_an_error_not_a_hang() -> TestResult {
+    let socket = temp_socket("no-existe.sock");
+    let events = collect(&LlamaCppEngine::new(&socket, "modelo")).await;
+    assert_eq!(
+        events,
+        vec![EngineEvent::Error("el motor no está disponible".into())]
+    );
+    Ok(())
+}
