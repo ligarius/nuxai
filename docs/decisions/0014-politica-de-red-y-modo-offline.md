@@ -1,6 +1,6 @@
 # ADR 0014: Política de red, modo offline estricto y prueba de egreso
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-12, Liga)
 - Fecha: 2026-12-10
 
 ## Contexto

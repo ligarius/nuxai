@@ -1,6 +1,6 @@
 # ADR 0021: Arquitectura del AI Gateway
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-12, Liga)
 - Fecha: 2026-12-12
 - Issue: #107
 
