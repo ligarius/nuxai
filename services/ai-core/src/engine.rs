@@ -71,4 +71,9 @@ pub trait Engine: Send + Sync {
     fn models(&self) -> Vec<ModelInfo>;
     /// Empieza a generar. El motor envía eventos por el canal y lo cierra al terminar.
     fn chat(&self, request: EngineRequest) -> mpsc::Receiver<EngineEvent>;
+    /// Estado para la interfaz (ADR 0019): `listo` o `cargando` mientras el
+    /// motor carga el modelo para atender una petición.
+    fn state(&self) -> &'static str {
+        "listo"
+    }
 }

@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Ciclo de vida del motor (#67, ADR 0019) con systemd 259 de Ubuntu 26.04
+# como PID 1 en un contenedor privilegiado (necesita cgroup v2, como el
+# runner del CI). Instala gateway, slice, sysusers y las unidades del motor
+# como en la distro, con un GGUF generado (sin descargas ni red), y comprueba:
+#   1. al arrancar no hay motor: solo el socket nuxai-motor.socket escucha;
+#   2. la primera petición al gateway arranca el motor y responde 200;
+#   3. con varias peticiones a la vez hay un solo llama-server;
+#   4. tras la inactividad configurada el motor se detiene y su RAM vuelve
+#      (no queda proceso y el cgroup del motor desaparece);
+#   5. la siguiente petición lo vuelve a arrancar;
+#   6. ningún proceso escucha en TCP.
+# Uso: tests/integration/motor-bajo-demanda.sh RUTA_AL_BINARIO_nuxai-ai-core
+set -euo pipefail
+
+raiz="$(cd "$(dirname "$0")/../.." && pwd)"
+binario="$(cd "$(dirname "${1:?uso: $0 BINARIO}")" && pwd)/$(basename "$1")"
+imagen="${NUXAI_IMAGEN:-ubuntu:26.04}"
+sudo_cmd=()
+if ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo); fi
+etiqueta=nuxai-prueba-motor:26.04
+nombre=nuxai-prueba-motor
+
+"${sudo_cmd[@]}" docker build -q -t "$etiqueta" - >/dev/null <<DOCKERFILE
+FROM $imagen
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      systemd systemd-sysv llama.cpp python3-gguf python3-numpy curl iproute2 procps >/dev/null \
+ && rm -rf /var/lib/apt/lists/*
+CMD ["/sbin/init"]
+DOCKERFILE
+
+"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true
+trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
+"${sudo_cmd[@]}" docker run -d --name "$nombre" --privileged --cgroupns=private \
+  --network none --tmpfs /run --tmpfs /run/lock \
+  -v "$raiz:/repo:ro" -v "$binario:/repo-bin/nuxai-ai-core:ro" "$etiqueta" >/dev/null
+
+# shellcheck disable=SC2016  # el script corre dentro del contenedor
+"${sudo_cmd[@]}" docker exec "$nombre" bash -euo pipefail -c '
+  fallas=0
+  ok() { echo "[motor-bajo-demanda] OK: $*"; }
+  falla() { echo "[motor-bajo-demanda] FALLA: $*"; fallas=$((fallas + 1)); }
+  for _ in $(seq 100); do
+    estado=$(systemctl is-system-running 2>/dev/null || true)
+    case "$estado" in running|degraded) break ;; esac
+    sleep 0.2
+  done
+  echo "systemd: $(systemctl --version | head -1), estado $estado"
+
+  s=/repo/integrations/systemd
+  install -D -m 0644 "$s/nuxai-sysusers.conf" /etc/sysusers.d/nuxai.conf
+  systemd-sysusers /etc/sysusers.d/nuxai.conf
+  for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
+    install -D -m 0644 "$s/$u" "/etc/systemd/system/$u"
+  done
+  install -D -m 0644 "$s/motor.conf" /etc/nuxai/motor.conf
+  # Modelo de prueba (~250 MB) y una inactividad corta para la prueba.
+  install -d -m 0755 /var/lib/nuxai/modelos
+  python3 -I /repo/tests/fixtures/gguf-minimo.py /var/lib/nuxai/modelos/prueba.gguf --embd 1024 --capas 6
+  chmod 0644 /var/lib/nuxai/modelos/prueba.gguf
+  sed -i -e "s|^NUXAI_MODELO=.*|NUXAI_MODELO=/var/lib/nuxai/modelos/prueba.gguf|" \
+         -e "s|^NUXAI_MODELO_ID=.*|NUXAI_MODELO_ID=prueba|" \
+         -e "s|^NUXAI_CONTEXTO=.*|NUXAI_CONTEXTO=2048|" \
+         -e "s|^NUXAI_INACTIVIDAD=.*|NUXAI_INACTIVIDAD=8s|" /etc/nuxai/motor.conf
+  install -D -m 0755 /repo-bin/nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core
+  install -d /etc/systemd/system/nuxai-ai-core.service.d
+  cat >/etc/systemd/system/nuxai-ai-core.service.d/motor.conf <<UNIT
+[Service]
+ExecStart=
+ExecStart=/usr/libexec/nuxai/nuxai-ai-core --engine llama.cpp --motor-socket /run/nuxai/motor.sock --modelo prueba
+UNIT
+  systemctl daemon-reload
+  systemctl start nuxai-motor.socket nuxai-ai-core.service
+  for _ in $(seq 50); do [ -S /run/nuxai/ai-core/gateway.sock ] && break; sleep 0.1; done
+  token=$(cat /run/nuxai/ai-core/token)
+  pedir() {
+    curl -s -o /tmp/resp -w "%{http_code}" --max-time 120 --unix-socket /run/nuxai/ai-core/gateway.sock \
+      -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+      -d "{\"model\":\"prueba\",\"max_tokens\":8,\"messages\":[{\"role\":\"user\",\"content\":\"hola\"}]}" \
+      http://localhost/v1/chat/completions
+  }
+  diagnostico() {
+    systemctl --no-pager status nuxai-motor.socket nuxai-motor-proxy.service nuxai-motor.service || true
+    journalctl --no-pager -n 40 -u nuxai-motor.service -u nuxai-motor-proxy.service -u nuxai-ai-core.service || true
+  }
+
+  # 1. Sin peticiones no hay motor.
+  if [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then
+    ok "al arrancar no hay motor (socket: $(systemctl is-active nuxai-motor.socket))"
+  else
+    falla "el motor está activo sin peticiones"
+  fi
+
+  # 2. La primera petición arranca el motor.
+  t0=$(date +%s.%N)
+  codigo=$(pedir)
+  t=$(python3 -c "print(round($(date +%s.%N) - $t0, 2))")
+  if [ "$codigo" = 200 ] && [ "$(systemctl is-active nuxai-motor.service)" = active ]; then
+    ok "primera petición: 200 en ${t} s con arranque del motor"
+  else
+    falla "primera petición: $codigo $(head -c 300 /tmp/resp)"; diagnostico
+  fi
+  pid=$(pgrep -x llama-server | head -1 || true)
+  if [ -n "$pid" ]; then
+    pss=$(awk "/^Pss:/{print int(\$2/1024)}" "/proc/$pid/smaps_rollup")
+    echo "llama-server: PSS ${pss} MiB, usuario $(ps -o user= -p "$pid")"
+    [ "$(ps -o user= -p "$pid")" = nuxai-motor ] && ok "el motor corre como nuxai-motor" || falla "usuario del motor"
+  fi
+
+  # 3. Peticiones a la vez: un solo motor.
+  for _ in 1 2 3; do pedir >/dev/null & done
+  sleep 0.5
+  n=$(pgrep -cx llama-server || true)
+  wait
+  [ "$n" = 1 ] && ok "un solo llama-server con 3 peticiones a la vez" || falla "$n procesos llama-server"
+
+  # 6. Nada escucha en TCP.
+  if ss -Hltn | grep -q .; then falla "puertos TCP: $(ss -Hltn)"; else ok "ningún puerto TCP"; fi
+
+  # 4. Inactividad: el motor se detiene y libera la RAM.
+  parado=no
+  for _ in $(seq 60); do
+    if [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then
+      parado=si; break
+    fi
+    sleep 0.5
+  done
+  if [ "$parado" = si ] && [ ! -d /sys/fs/cgroup/nuxai.slice/nuxai-motor.service ]; then
+    ok "tras la inactividad el motor se detuvo y su cgroup desapareció"
+  else
+    falla "el motor sigue activo tras la inactividad"; diagnostico
+  fi
+  echo "memoria del slice nuxai: $(( $(cat /sys/fs/cgroup/nuxai.slice/memory.current) / 1048576 )) MiB"
+
+  # 5. La siguiente petición lo vuelve a arrancar.
+  codigo=$(pedir)
+  if [ "$codigo" = 200 ]; then ok "tras parar, la siguiente petición responde 200"; else falla "rearranque: $codigo"; diagnostico; fi
+
+  [ "$fallas" -eq 0 ] || exit 1
+'

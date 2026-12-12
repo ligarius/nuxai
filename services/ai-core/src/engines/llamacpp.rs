@@ -16,7 +16,9 @@
 //! bloque y seguir como si fuera el usuario.
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use http_body_util::{BodyExt, Full};
 use hyper::body::Bytes;
@@ -42,12 +44,34 @@ const CLOSE_TAG: &str = "</datos>";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Tiempo máximo sin recibir nada del motor (incluye despertar y cargar el modelo).
 const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+/// Tiempo máximo esperando a que el motor cargue el modelo (503 "Loading model").
+const LOAD_TIMEOUT: Duration = Duration::from_secs(180);
+/// Pausa entre intentos mientras carga.
+const LOAD_RETRY: Duration = Duration::from_millis(250);
 /// Tamaño máximo de una línea SSE del motor; más es un motor roto o hostil.
 const MAX_LINE: usize = 1 << 20;
 
 pub struct LlamaCppEngine {
     socket: PathBuf,
     model: String,
+    /// Peticiones que esperan a que el motor cargue el modelo.
+    loading: Arc<AtomicUsize>,
+}
+
+/// Marca una petición como "esperando la carga" mientras vive.
+struct LoadingGuard(Arc<AtomicUsize>);
+
+impl LoadingGuard {
+    fn new(counter: &Arc<AtomicUsize>) -> Self {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Self(counter.clone())
+    }
+}
+
+impl Drop for LoadingGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl LlamaCppEngine {
@@ -56,6 +80,7 @@ impl LlamaCppEngine {
         Self {
             socket: socket.into(),
             model: model.into(),
+            loading: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
@@ -74,12 +99,21 @@ impl Engine for LlamaCppEngine {
     fn chat(&self, request: EngineRequest) -> mpsc::Receiver<EngineEvent> {
         let (tx, rx) = mpsc::channel(32);
         let socket = self.socket.clone();
+        let loading = self.loading.clone();
         tokio::spawn(async move {
-            if let Err(e) = run_chat(&socket, &request, &tx).await {
+            if let Err(e) = run_chat(&socket, &request, &tx, &loading).await {
                 let _ = tx.send(EngineEvent::Error(e)).await;
             }
         });
         rx
+    }
+
+    fn state(&self) -> &'static str {
+        if self.loading.load(Ordering::SeqCst) > 0 {
+            "cargando"
+        } else {
+            "listo"
+        }
     }
 }
 
@@ -216,11 +250,11 @@ fn error_message(body: &[u8]) -> Option<String> {
     }
 }
 
-async fn run_chat(
+/// Abre una conexión con el motor y envía la petición.
+async fn send(
     socket: &PathBuf,
-    request: &EngineRequest,
-    tx: &mpsc::Sender<EngineEvent>,
-) -> Result<(), String> {
+    body: &Value,
+) -> Result<hyper::Response<hyper::body::Incoming>, String> {
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, UnixStream::connect(socket))
         .await
         .map_err(|_| "el motor no responde".to_string())?
@@ -231,28 +265,51 @@ async fn run_chat(
     tokio::spawn(async move {
         let _ = conn.await;
     });
-
-    let body = json!({
-        "messages": build_messages(request),
-        "stream": true,
-    });
     let http_request = Request::post("/v1/chat/completions")
         .header("host", "motor")
         .header("content-type", "application/json")
         .body(Full::new(Bytes::from(body.to_string())))
         .map_err(|e| e.to_string())?;
-    let response = sender
+    sender
         .send_request(http_request)
         .await
-        .map_err(|e| format!("el motor cortó la conexión: {e}"))?;
+        .map_err(|e| format!("el motor cortó la conexión: {e}"))
+}
+
+async fn run_chat(
+    socket: &PathBuf,
+    request: &EngineRequest,
+    tx: &mpsc::Sender<EngineEvent>,
+    loading: &Arc<AtomicUsize>,
+) -> Result<(), String> {
+    let body = json!({
+        "messages": build_messages(request),
+        "stream": true,
+    });
+    // Mientras el motor carga el modelo responde 503: se espera y se informa
+    // el estado `cargando` (ADR 0019) en lugar de fallar.
+    let started = Instant::now();
+    let mut guard = None;
+    let response = loop {
+        let response = send(socket, &body).await?;
+        if response.status() != StatusCode::SERVICE_UNAVAILABLE {
+            break response;
+        }
+        if started.elapsed() > LOAD_TIMEOUT {
+            return Err("el motor está cargando el modelo".to_string());
+        }
+        if tx.is_closed() {
+            return Ok(());
+        }
+        guard.get_or_insert_with(|| LoadingGuard::new(loading));
+        tokio::time::sleep(LOAD_RETRY).await;
+    };
+    drop(guard);
 
     let status = response.status();
     let mut body = response.into_body();
-    if status == StatusCode::SERVICE_UNAVAILABLE {
-        return Err("el motor está cargando el modelo".to_string());
-    }
     if status != StatusCode::OK {
-        // El mensaje de error de llama-server (por ejemplo, contexto excedido).
+        // Causa conocida de llama-server (por ejemplo, contexto excedido).
         let detail = match tokio::time::timeout(CONNECT_TIMEOUT, body.collect()).await {
             Ok(Ok(collected)) => error_message(&collected.to_bytes()),
             _ => None,
