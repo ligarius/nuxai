@@ -141,6 +141,24 @@ jobs:
       - name: Elige el archivo por revisión y exige el SHA-256
         run: tests/unit/bench-resolver.sh
 
+  cpu-sin-avx2:
+    name: Inferencia en CPU sin AVX2 (qemu Nehalem)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Modelo verificado por suma, backend sse42 y tokens generados
+        run: tests/integration/cpu-sin-avx2.sh
+      - name: Con una suma rota la prueba falla antes de usar el modelo
+        run: |
+          if tests/integration/cpu-sin-avx2.sh 0000000000000000000000000000000000000000000000000000000000000000; then
+            echo "La prueba debía fallar con una suma rota"; exit 1
+          fi
+
   presupuesto-ram:
     name: Presupuesto de RAM (comprobador)
     runs-on: ubuntu-24.04
