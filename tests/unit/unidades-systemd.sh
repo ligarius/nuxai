@@ -24,7 +24,7 @@ for u in "${servicios[@]}"; do
   if [ -z "$usuario" ] && ! grep -q '^DynamicUser=yes' "$u"; then
     falla "$n no declara User= ni DynamicUser=yes (correría como root)"
   fi
-  [ "$usuario" != root ] && [ "$usuario" != 0 ] || falla "$n corre como root"
+  case "$usuario" in root | 0) falla "$n corre como root" ;; esac
   [ "$(clave "$u" NoNewPrivileges)" = yes ] || falla "$n sin NoNewPrivileges=yes"
 done
 s="$dir/nuxai.slice"
