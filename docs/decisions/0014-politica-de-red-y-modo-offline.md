@@ -1,6 +1,6 @@
 # ADR 0014: Política de red, modo offline estricto y prueba de egreso
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-12, Liga)
 - Fecha: 2026-12-10
 
 ## Contexto
@@ -14,7 +14,26 @@ Local-first y "nunca enviar información local a servicios externos en silencio"
 3. **Aviso de uso de la nube:** cada petición que sale a un proveedor cloud se indica en la interfaz.
 4. **Prueba de egreso en el CI desde el Sprint 4 (#56):** arranca los servicios, registra el tráfico saliente y falla ante cualquier conexión no autorizada; en modo offline exige cero conexiones.
 
-Quedan por cerrar en #55: lista de egresos permitidos por servicio y cómo se muestra el estado offline.
+### Egresos permitidos por servicio (#55)
+
+| Servicio | Sprint | Egreso permitido | Cómo se aplica |
+| --- | --- | --- | --- |
+| `nuxai-ai-core` (gateway) | 4 | Ninguno | `IPAddressDeny=any` y `RestrictAddressFamilies=AF_UNIX`: ni siquiera puede crear sockets de red |
+| Motor `llama-server` | 5 | Ninguno | Igual que el gateway; escucha en un socket Unix ([ADR 0019](0019-ciclo-de-vida-del-motor.md)) |
+| Router hacia el proveedor cloud | 6 | Solo el proveedor autorizado, solo con permiso de la persona | Se decide en el ADR del Sprint 6 (cómo filtrar por destino, que no es una IP fija) |
+| Model Manager | 7 | HTTPS a las fuentes de modelos permitidas ([ADR 0013](0013-cache-unica-de-modelos.md)), solo mientras descarga lo que la persona pidió | Se decide en el Sprint 7 |
+| `ai-agentd`, `ai-indexer`, `ai-memory` | 12–16 | Ninguno en la beta | Igual que el gateway |
+
+Todos los servicios de IA corren en el slice `nuxai.slice` ([ADR 0018](0018-presupuestos-de-recursos-y-oom.md)). La prueba de egreso mide todo lo que sale de ese slice, así que un servicio nuevo queda cubierto sin tocar la prueba. El tráfico del sistema (APT, NetworkManager, DHCP, hora) no está en ese slice: se rige por Ubuntu y se muestra aparte.
+
+### Modo offline y cómo se ve
+
+- En modo offline estricto ningún servicio del slice tiene egreso: el router y el Model Manager reciben `IPAddressDeny=any` sin excepciones.
+- El estado se muestra en el panel y en Settings (Sprint 11), y el gateway lo expone a las aplicaciones. Mientras solo existan servicios sin egreso (Sprints 4 y 5), el sistema está de hecho siempre offline para la IA.
+
+### Cómo mide la prueba (#56)
+
+Una regla de `nftables` en la cadena de salida cuenta los paquetes que no van por `lo` y cuyo socket pertenece al cgroup `nuxai.slice` (expresión `socket cgroupv2`). La prueba arranca los servicios, los usa y falla si el contador no es cero. Además comprueba que cada unidad del slice declara `IPAddressDeny=any`. Un servicio de prueba que intenta salir a Internet tiene que hacerla fallar.
 
 ## Consecuencias
 
