@@ -1,7 +1,8 @@
 # Medición de modelos GGUF candidatos para el modelo inicial (Sprint 5, ADR 0020).
-# Descarga cada candidato de Hugging Face por revisión fijada, verifica su
-# SHA-256 y mide con el llama.cpp de Ubuntu 26.04 en un contenedor sin red
-# con 4 GB/2 CPU y con 8 GB/4 CPU. Corre a mano o cuando cambian los scripts.
+# Descarga cada candidato de scripts/bench/candidatos.txt de Hugging Face por
+# revisión fijada, verifica su SHA-256 y mide con el llama.cpp de Ubuntu 26.04
+# en un contenedor sin red con 4 GB/2 CPU y con 8 GB/4 CPU. Todos los
+# candidatos se miden en el mismo runner para que las cifras sean comparables.
 name: Medir modelos
 
 on:
@@ -19,30 +20,11 @@ concurrency:
 
 jobs:
   medir:
-    name: Medir ${{ matrix.nombre }}
+    name: Medir candidatos
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - nombre: Qwen3.5 0.8B
-            repo: unsloth/Qwen3.5-0.8B-GGUF
-            patron: Q4_K_M.gguf
-          - nombre: Qwen3.5 2B
-            repo: bartowski/Qwen_Qwen3.5-2B-GGUF
-            patron: Q4_K_M.gguf
-          - nombre: SmolLM3 3B
-            repo: bartowski/HuggingFaceTB_SmolLM3-3B-GGUF
-            patron: Q4_K_M.gguf
-          - nombre: Granite 4.1 3B
-            repo: unsloth/granite-4.1-3b-GGUF
-            patron: Q4_K_M.gguf
-          - nombre: Qwen3.5 4B
-            repo: unsloth/Qwen3.5-4B-GGUF
-            patron: Q4_K_M.gguf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,12 +32,17 @@ jobs:
       - name: CPU del runner
         run: |
           lscpu | grep -E 'Model name|^CPU\(s\)'
-          for f in avx2 avx512f; do grep -qw "$f" /proc/cpuinfo && echo "tiene $f" || echo "sin $f"; done
-      - name: Medir
-        env:
-          REPO: ${{ matrix.repo }}
-          PATRON: ${{ matrix.patron }}
-        run: scripts/bench/medir-modelo.sh "$REPO" "$PATRON" "$RUNNER_TEMP/resultados"
+          for f in avx2 avx512f; do grep -qw "$f" /proc/cpuinfo && echo "con $f" || echo "sin $f"; done
+      - name: Medir cada candidato
+        run: |
+          fallos=0
+          while read -r repo patron; do
+            case "$repo" in ''|'#'*) continue ;; esac
+            echo "::group::$repo"
+            scripts/bench/medir-modelo.sh "$repo" "$patron" "$RUNNER_TEMP/resultados" || fallos=$((fallos + 1))
+            echo "::endgroup::"
+          done < scripts/bench/candidatos.txt
+          echo "candidatos que no se pudieron medir: $fallos"
       - name: Resumen
         if: always()
         run: |

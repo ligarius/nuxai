@@ -62,6 +62,13 @@ for perfil in "4g:2" "8g:4"; do
   mem=${perfil%%:*}
   cpus=${perfil##*:}
   echo "perfil ${mem} ${cpus} CPU"
+  # Las páginas del archivo que leyó la descarga se cobran al cgroup del
+  # anfitrión; se sueltan para que el contenedor pague las suyas y el límite
+  # de memoria cuente de verdad (solo si hay sudo sin contraseña, como en el CI).
+  if sudo -n true 2>/dev/null; then
+    sync
+    echo 3 | sudo -n tee /proc/sys/vm/drop_caches >/dev/null
+  fi
   if docker run --rm --network none --memory "$mem" --memory-swap "$mem" --cpus "$cpus" \
       -v "$trabajo/modelo:/modelo:ro" -v "$trabajo:/trabajo" "$imagen" \
       bash /trabajo/medir-en-contenedor.sh "$cpus" "/trabajo/res-${mem}.json"; then

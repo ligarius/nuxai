@@ -1,0 +1,7 @@
+# Candidatos al modelo inicial (Sprint 5, #115): REPO PATRON
+# Todos en Q4_K_M. Licencia según la tarjeta del repositorio (la imprime la medición).
+unsloth/Qwen3.5-0.8B-GGUF Q4_K_M.gguf
+unsloth/Qwen3.5-2B-GGUF Q4_K_M.gguf
+bartowski/HuggingFaceTB_SmolLM3-3B-GGUF Q4_K_M.gguf
+unsloth/granite-4.1-3b-GGUF Q4_K_M.gguf
+unsloth/Qwen3.5-4B-GGUF Q4_K_M.gguf
