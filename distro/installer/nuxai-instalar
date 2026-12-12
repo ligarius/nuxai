@@ -174,37 +174,12 @@ echo "LANG=$idioma" >"$destino/etc/default/locale"
 enjaulado useradd -m -s /bin/bash -G sudo,adm "$usuario"
 printf '%s:%s\n' "$usuario" "$clave_usuario" | enjaulado chpasswd
 
-# Lo que solo sirve en la imagen live.
-enjaulado dpkg --purge casper >/dev/null
-rm -f "$destino/etc/casper.conf" "$destino/usr/sbin/nuxai-instalar" \
-  "$destino/usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin"
-rm -f "$destino/etc/systemd/system/casper-md5check.service" \
-  "$destino/etc/systemd/system/nuxai-autoinstalar.service" \
-  "$destino/etc/systemd/system/multi-user.target.wants/nuxai-autoinstalar.service"
-
-# Snapshots: configuración "root" de snapper sobre el subvolumen @snapshots.
-umount "$destino/.snapshots"
-rmdir "$destino/.snapshots"
-enjaulado snapper --no-dbus -c root create-config /
-btrfs -q subvolume delete "$destino/.snapshots"
-mkdir "$destino/.snapshots"
-mount -o "subvol=@snapshots,$opc" "$raiz" "$destino/.snapshots"
-chmod 0750 "$destino/.snapshots"
-
-if [ "${c[CONSOLA_SERIE]:-0}" = 1 ]; then
-  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200n8"/' \
-    "$destino/etc/default/grub"
-fi
-
+# Pasos comunes con Calamares: quitar lo de la imagen live, snapper sobre
+# @snapshots, initramfs y GRUB (BIOS y UEFI con Secure Boot).
 registro "generando el initramfs y el arranque"
-enjaulado update-initramfs -u -k all >/dev/null
-enjaulado grub-install --target=i386-pc "$disco"
-if [ "$efi" = 1 ]; then
-  enjaulado grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot
-fi
-# Ruta de respaldo (EFI/BOOT/BOOTX64.EFI) para firmwares que olvidan la entrada NVRAM.
-enjaulado grub-install --target=x86_64-efi --efi-directory=/boot/efi --uefi-secure-boot --removable --no-nvram
-enjaulado update-grub
+post=(/usr/lib/nuxai/nuxai-post-instalar)
+if [ "${c[CONSOLA_SERIE]:-0}" = 1 ]; then post+=(--consola-serie); fi
+enjaulado "${post[@]}"
 
 sync
 registro "instalación terminada en $disco"

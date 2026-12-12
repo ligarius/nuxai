@@ -140,6 +140,10 @@ mmdebstrap \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-autoinstalar' \"\$1/usr/lib/nuxai/nuxai-autoinstalar\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/disco-en-uso' \"\$1/usr/lib/nuxai/disco-en-uso\"" \
   --customize-hook="install -D -m 0644 '$repo/distro/installer/nuxai-autoinstalar.service' \"\$1/etc/systemd/system/nuxai-autoinstalar.service\"" \
+  --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-post-instalar' \"\$1/usr/lib/nuxai/nuxai-post-instalar\"" \
+  --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-instalar-grafico' \"\$1/usr/lib/nuxai/nuxai-instalar-grafico\"" \
+  --customize-hook="install -D -m 0644 '$repo/distro/installer/nuxai-instalar.desktop' \"\$1/usr/share/applications/nuxai-instalar.desktop\"" \
+  --customize-hook="mkdir -p \"\$1/etc/calamares\" && cp -a '$repo/distro/installer/calamares/.' \"\$1/etc/calamares/\"" \
   --customize-hook="chroot \"\$1\" systemctl enable nuxai-autoinstalar.service" \
   --customize-hook="chroot \"\$1\" systemctl enable nuxai-marcador-arranque.service" \
   `# La ISO se verifica con SHA256SUMS firmado (ADR 0017), no con md5sum.txt.` \
