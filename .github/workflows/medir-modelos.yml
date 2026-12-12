@@ -1,0 +1,65 @@
+# Medición de modelos GGUF candidatos para el modelo inicial (Sprint 5, ADR 0020).
+# Descarga cada candidato de Hugging Face por revisión fijada, verifica su
+# SHA-256 y mide con el llama.cpp de Ubuntu 26.04 en un contenedor sin red
+# con 4 GB/2 CPU y con 8 GB/4 CPU. Corre a mano o cuando cambian los scripts.
+name: Medir modelos
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/bench/**
+      - .github/workflows/medir-modelos.yml
+
+permissions: {}
+
+concurrency:
+  group: medir-modelos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    name: Medir ${{ matrix.nombre }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Qwen3.5 0.8B
+            repo: unsloth/Qwen3.5-0.8B-GGUF
+            patron: Q4_K_M.gguf
+          - nombre: Qwen3.5 2B
+            repo: bartowski/Qwen_Qwen3.5-2B-GGUF
+            patron: Q4_K_M.gguf
+          - nombre: SmolLM3 3B
+            repo: bartowski/HuggingFaceTB_SmolLM3-3B-GGUF
+            patron: Q4_K_M.gguf
+          - nombre: Granite 4.1 3B
+            repo: unsloth/granite-4.1-3b-GGUF
+            patron: Q4_K_M.gguf
+          - nombre: Qwen3.5 4B
+            repo: unsloth/Qwen3.5-4B-GGUF
+            patron: Q4_K_M.gguf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: CPU del runner
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          for f in avx2 avx512f; do grep -qw "$f" /proc/cpuinfo && echo "tiene $f" || echo "sin $f"; done
+      - name: Medir
+        env:
+          REPO: ${{ matrix.repo }}
+          PATRON: ${{ matrix.patron }}
+        run: scripts/bench/medir-modelo.sh "$REPO" "$PATRON" "$RUNNER_TEMP/resultados"
+      - name: Resumen
+        if: always()
+        run: |
+          if ls "$RUNNER_TEMP"/resultados/*.json >/dev/null 2>&1; then
+            python3 -I scripts/bench/resumen.py "$RUNNER_TEMP/resultados" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP"/resultados/*.json
+          fi
