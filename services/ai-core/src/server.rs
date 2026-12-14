@@ -149,6 +149,13 @@ async fn chat(
             "el modelo pedido no existe en el motor activo",
         ));
     }
+    if state.engine.state() == "sin-modelo" {
+        return error_response(&ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "model_not_installed",
+            "el modelo no está instalado; instálalo con `nuxai-modelo instalar`",
+        ));
+    }
     // Se registra la forma de la petición, nunca su contenido (privacidad).
     eprintln!(
         "chat: model={} stream={} messages={} documents={}",

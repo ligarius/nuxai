@@ -256,3 +256,41 @@ async fn missing_engine_is_an_error_not_a_hang() -> TestResult {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn missing_model_file_says_so_without_calling_the_engine() -> TestResult {
+    // El motor respondería bien, pero el archivo del modelo no existe: el
+    // gateway no lo despierta (el motor fallaría al cargar) y lo dice.
+    let (socket, seen) = start_fake(StatusCode::OK, STREAM).await?;
+    let archivo = std::env::temp_dir().join(format!("nuxai-no-existe-{}.gguf", std::process::id()));
+    let engine = LlamaCppEngine::new(&socket, "modelo").with_model_file(&archivo);
+    assert_eq!(engine.state(), "sin-modelo");
+    let events = collect(&engine).await;
+    assert_eq!(
+        events,
+        vec![EngineEvent::Error(
+            "el modelo no está instalado (nuxai-modelo instalar)".into()
+        )]
+    );
+    assert!(seen.lock().map_err(|e| e.to_string())?.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn present_model_file_works_as_usual() -> TestResult {
+    let (socket, _seen) = start_fake(StatusCode::OK, STREAM).await?;
+    let archivo = std::env::temp_dir().join(format!("nuxai-modelo-{}.gguf", std::process::id()));
+    std::fs::write(&archivo, b"GGUF")?;
+    let engine = LlamaCppEngine::new(&socket, "modelo").with_model_file(&archivo);
+    assert_eq!(engine.state(), "listo");
+    let events = collect(&engine).await;
+    std::fs::remove_file(&archivo)?;
+    assert_eq!(
+        events,
+        vec![
+            EngineEvent::Text("Ho".into()),
+            EngineEvent::Text("la".into())
+        ]
+    );
+    Ok(())
+}

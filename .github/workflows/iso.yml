@@ -9,12 +9,21 @@ on:
       - "distro/**"
       - "scripts/build/**"
       - "tests/installation/reproducibilidad.sh"
+      # La ISO lleva el AI Gateway y sus unidades (#123).
+      - "services/**"
+      - "integrations/systemd/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/iso.yml"
   push:
     branches: [main]
     paths:
       - "distro/**"
       - "scripts/build/**"
+      - "services/**"
+      - "integrations/systemd/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/iso.yml"
   schedule:
     - cron: "17 4 * * *"

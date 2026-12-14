@@ -13,3 +13,4 @@ polkitd              # autorizaciones del escritorio (lxqt-policykit)
 network-manager      # red
 apparmor             # perfiles de confinamiento (ADR 0005)
 systemd-zram-generator # swap comprimida en RAM: 50 % de la RAM (tope 4 GiB), sin swap en disco (#61)
+llama.cpp            # motor de IA local bajo demanda (ADR 0012, ADR 0019, #123); sin modelo en la imagen (#70)

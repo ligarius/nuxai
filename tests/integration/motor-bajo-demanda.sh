@@ -3,6 +3,8 @@
 # como PID 1 en un contenedor privilegiado (necesita cgroup v2, como el
 # runner del CI). Instala gateway, slice, sysusers y las unidades del motor
 # como en la distro, con un GGUF generado (sin descargas ni red), y comprueba:
+#   0. sin el archivo del modelo el gateway responde 503 model_not_installed
+#      sin despertar al motor (drop-in de la distro, #123);
 #   1. al arrancar no hay motor: solo el socket nuxai-motor.socket escucha;
 #   2. la primera petición al gateway arranca el motor y responde 200;
 #   3. con varias peticiones a la vez hay un solo llama-server;
@@ -55,21 +57,16 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     install -D -m 0644 "$s/$u" "/etc/systemd/system/$u"
   done
   install -D -m 0644 "$s/motor.conf" /etc/nuxai/motor.conf
-  # Modelo de prueba (~250 MB) y una inactividad corta para la prueba.
+  # Modelo de prueba y una inactividad corta para la prueba. El GGUF se crea
+  # después del paso 0 (sin modelo).
   install -d -m 0755 /var/lib/nuxai/modelos
-  python3 -I /repo/tests/fixtures/gguf-minimo.py /var/lib/nuxai/modelos/prueba.gguf --embd 1024 --capas 6
-  chmod 0644 /var/lib/nuxai/modelos/prueba.gguf
   sed -i -e "s|^NUXAI_MODELO=.*|NUXAI_MODELO=/var/lib/nuxai/modelos/prueba.gguf|" \
          -e "s|^NUXAI_MODELO_ID=.*|NUXAI_MODELO_ID=prueba|" \
          -e "s|^NUXAI_CONTEXTO=.*|NUXAI_CONTEXTO=2048|" \
          -e "s|^NUXAI_INACTIVIDAD=.*|NUXAI_INACTIVIDAD=8s|" /etc/nuxai/motor.conf
   install -D -m 0755 /repo-bin/nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core
-  install -d /etc/systemd/system/nuxai-ai-core.service.d
-  cat >/etc/systemd/system/nuxai-ai-core.service.d/motor.conf <<UNIT
-[Service]
-ExecStart=
-ExecStart=/usr/libexec/nuxai/nuxai-ai-core --engine llama.cpp --motor-socket /run/nuxai/motor.sock --modelo prueba
-UNIT
+  # El mismo drop-in que lleva la ISO (#123).
+  install -D -m 0644 "$s/nuxai-ai-core.service.d/llama-cpp.conf" /etc/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf
   systemctl daemon-reload
   systemctl start nuxai-motor.socket nuxai-ai-core.service
   for _ in $(seq 50); do [ -S /run/nuxai/ai-core/gateway.sock ] && break; sleep 0.1; done
@@ -84,6 +81,17 @@ UNIT
     systemctl --no-pager status nuxai-motor.socket nuxai-motor-proxy.service nuxai-motor.service || true
     journalctl --no-pager -n 40 -u nuxai-motor.service -u nuxai-motor-proxy.service -u nuxai-ai-core.service || true
   }
+
+  # 0. Sin el archivo del modelo: 503 model_not_installed y el motor no arranca.
+  codigo=$(pedir)
+  if [ "$codigo" = 503 ] && grep -q model_not_installed /tmp/resp \
+    && [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then
+    ok "sin modelo: 503 model_not_installed y el motor no arrancó"
+  else
+    falla "sin modelo: $codigo $(head -c 300 /tmp/resp)"; diagnostico
+  fi
+  python3 -I /repo/tests/fixtures/gguf-minimo.py /var/lib/nuxai/modelos/prueba.gguf --embd 1024 --capas 6
+  chmod 0644 /var/lib/nuxai/modelos/prueba.gguf
 
   # 1. Sin peticiones no hay motor.
   if [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then

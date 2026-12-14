@@ -54,6 +54,9 @@ const MAX_LINE: usize = 1 << 20;
 pub struct LlamaCppEngine {
     socket: PathBuf,
     model: String,
+    /// Archivo del modelo, si se conoce: sin él no se despierta al motor
+    /// (fallaría al cargar) y se informa que falta instalarlo.
+    model_file: Option<PathBuf>,
     /// Peticiones que esperan a que el motor cargue el modelo.
     loading: Arc<AtomicUsize>,
 }
@@ -80,10 +83,24 @@ impl LlamaCppEngine {
         Self {
             socket: socket.into(),
             model: model.into(),
+            model_file: None,
             loading: Arc::new(AtomicUsize::new(0)),
         }
     }
+
+    /// Archivo GGUF que carga el motor (`NUXAI_MODELO` de `/etc/nuxai/motor.conf`).
+    pub fn with_model_file(mut self, path: impl Into<PathBuf>) -> Self {
+        self.model_file = Some(path.into());
+        self
+    }
+
+    fn model_missing(&self) -> bool {
+        self.model_file.as_ref().is_some_and(|p| !p.is_file())
+    }
 }
+
+/// Error cuando falta el archivo del modelo.
+pub const MODEL_MISSING: &str = "el modelo no está instalado (nuxai-modelo instalar)";
 
 impl Engine for LlamaCppEngine {
     fn id(&self) -> &str {
@@ -98,6 +115,11 @@ impl Engine for LlamaCppEngine {
 
     fn chat(&self, request: EngineRequest) -> mpsc::Receiver<EngineEvent> {
         let (tx, rx) = mpsc::channel(32);
+        if self.model_missing() {
+            // Canal con capacidad: el envío no puede fallar por falta de sitio.
+            let _ = tx.try_send(EngineEvent::Error(MODEL_MISSING.into()));
+            return rx;
+        }
         let socket = self.socket.clone();
         let loading = self.loading.clone();
         tokio::spawn(async move {
@@ -109,7 +131,9 @@ impl Engine for LlamaCppEngine {
     }
 
     fn state(&self) -> &'static str {
-        if self.loading.load(Ordering::SeqCst) > 0 {
+        if self.model_missing() {
+            "sin-modelo"
+        } else if self.loading.load(Ordering::SeqCst) > 0 {
             "cargando"
         } else {
             "listo"

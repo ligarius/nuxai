@@ -14,6 +14,8 @@
 #   NUXAI_SB=1      UEFI con Secure Boot activo y las llaves de Microsoft enroladas
 #                   (OVMF_CODE_4M.secboot.fd + OVMF_VARS_4M.ms.fd). Exige que la
 #                   ISO informe secureboot=on en el marcador.
+#   NUXAI_SIN_IA=1  no exigir el AI Gateway en el marcador (ISO anterior a #123).
+#                   Por defecto se exige ia=sin-modelo motor=parado grupo-ia=si.
 #
 # Salida: 0 si aparece el marcador, 1 si falla o se agota el tiempo.
 # El registro completo queda en out/qemu-serial.log.
@@ -89,6 +91,16 @@ for ((i = 0; i < timeout_s; i += 5)); do
     if [[ "$sb" == "1" && "$linea" != *"secureboot=on"* ]]; then
       echo "FALLO: se pidió Secure Boot pero la ISO informa: $linea" >&2
       exit 1
+    fi
+    # AI Gateway (#123): responde, sin modelo en la ISO, el motor no arrancó
+    # solo y el usuario de la sesión live puede usarlo.
+    if [[ "${NUXAI_SIN_IA:-0}" != "1" ]]; then
+      for esperado in "ia=sin-modelo" "motor=parado" "grupo-ia=si"; do
+        if [[ " $linea " != *" $esperado "* ]]; then
+          echo "FALLO: falta \"$esperado\" en el marcador: $linea" >&2
+          exit 1
+        fi
+      done
     fi
     echo "OK: la ISO arrancó en ${i}s: $linea"
     exit 0

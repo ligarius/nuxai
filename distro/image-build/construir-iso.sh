@@ -49,7 +49,7 @@ limpiar() {
     kill "$espejo_pid" 2>/dev/null || true
     wait "$espejo_pid" 2>/dev/null || true
   fi
-  rm -rf "$trabajo"
+  rm -rf "$trabajo" /var/tmp/nuxai-rust
 }
 trap limpiar EXIT
 
@@ -95,7 +95,25 @@ if [ -n "${NUXAI_POOL_RAPIDO:-}" ]; then
   mirror="http://127.0.0.1:$puerto"
 fi
 
-# 2. Raíz del sistema.
+# 2. AI Gateway (#123): se compila con el cargo y rustc de Ubuntu 26.04 y las
+# versiones de Cargo.lock. Rutas fijas (no las de $trabajo, que cambian en
+# cada construcción) y reasignadas para que el binario no dependa de dónde se
+# compiló (reproducibilidad, #63).
+paso "compilando el AI Gateway"
+apt-get install -y -qq --no-install-recommends cargo rustc >/dev/null
+rust_tmp=/var/tmp/nuxai-rust
+rm -rf "$rust_tmp"
+export CARGO_HOME="$rust_tmp/cargo" CARGO_TARGET_DIR="$rust_tmp/target"
+export RUSTFLAGS="--remap-path-prefix=$CARGO_HOME=/cargo --remap-path-prefix=$repo=/nuxai"
+if [ -f /etc/nuxai-ca-extra.crt ]; then export CARGO_HTTP_CAINFO="$trabajo/ca.crt"; fi
+cargo build --locked --release --manifest-path "$repo/Cargo.toml" -p nuxai-ai-core
+gateway="$CARGO_TARGET_DIR/release/nuxai-ai-core"
+# Crates que entran en el binario (y macros de compilación), para el SBOM.
+cargo tree --locked --offline --manifest-path "$repo/Cargo.toml" -p nuxai-ai-core \
+  -e normal,build --prefix none --format '{p}' >"$trabajo/crates.txt"
+unset CARGO_HOME CARGO_TARGET_DIR RUSTFLAGS CARGO_HTTP_CAINFO
+
+# 3. Raíz del sistema.
 mapfile -t paquetes < <(leer_lista \
   "$repo/distro/packages/base.list" \
   "$repo/distro/packages/escritorio.list" \
@@ -135,6 +153,9 @@ mmdebstrap \
   --include="$incluir" \
   --customize-hook="'$repo/distro/aplicar-config.sh' \"\$1\"" \
   --customize-hook="cp -a '$repo/distro/image-build/live/.' \"\$1/\"" \
+  `# AI Gateway y motor bajo demanda (#123); el modelo no va en la ISO (#70).` \
+  --customize-hook="'$repo/distro/ia/instalar-ia.sh' \"\$1\" '$gateway'" \
+  --customize-hook="chroot \"\$1\" systemd-sysusers" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-instalar' \"\$1/usr/sbin/nuxai-instalar\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/rollback/nuxai-rollback' \"\$1/usr/sbin/nuxai-rollback\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-autoinstalar' \"\$1/usr/lib/nuxai/nuxai-autoinstalar\"" \
@@ -173,7 +194,7 @@ echo nuxai >"$raiz/etc/hostname"
 rm -f "$raiz/var/lib/dbus/machine-id"
 rm -rf "$raiz/var/lib/apt/lists/"* "$raiz/var/cache/apt/"*.bin "$raiz/var/log/"*.log
 
-# 3. Árbol de la ISO.
+# 4. Árbol de la ISO.
 paso "armando el árbol de la ISO"
 mkdir -p "$iso/casper" "$iso/.disk" "$iso/boot/grub"
 nucleo="$(find "$raiz/boot" -maxdepth 1 -name 'vmlinuz-*' | sort -V | tail -n1)"
@@ -191,7 +212,9 @@ chroot "$raiz" dpkg-query -W --showformat='${Package} ${Version}\n' >"$iso/caspe
 # cambian entre construcciones según el sistema de archivos de trabajo (#63).
 find "$raiz" -xdev \( -type f -o -type l \) -printf '%s\n' | awk '{t += $1} END {printf "%d\n", t}' >"$iso/casper/filesystem.size"
 # SBOM SPDX de los paquetes de la imagen (ADR 0017, #63).
+# Incluye el AI Gateway y sus crates, que no son paquetes de dpkg (#123).
 python3 "$repo/scripts/build/sbom-spdx.py" --raiz "$raiz" --nombre "nuxai-$version-amd64" \
+  --gateway /usr/libexec/nuxai/nuxai-ai-core --cargo-lock "$repo/Cargo.lock" --crates "$trabajo/crates.txt" \
   >"$trabajo/nuxai-$version-amd64.spdx.json"
 mksquashfs "$raiz" "$iso/casper/filesystem.squashfs" \
   -noappend -comp xz -xattrs -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'
@@ -199,7 +222,7 @@ mksquashfs "$raiz" "$iso/casper/filesystem.squashfs" \
 echo "Nuxai $version \"$suite\" - amd64 ($snapshot)" >"$iso/.disk/info"
 cp "$repo/distro/image-build/grub.cfg" "$iso/boot/grub/grub.cfg"
 
-# 4. Arranque: shim y GRUB firmados, sacados de los paquetes de la misma instantánea.
+# 5. Arranque: shim y GRUB firmados, sacados de los paquetes de la misma instantánea.
 paso "preparando el arranque BIOS + UEFI"
 mkdir -p "$arranque/debs" "$arranque/x"
 apt_inst=(-o "Dir::Etc::SourceList=$trabajo/fuentes.list" -o "Dir::Etc::SourceParts=-"
@@ -236,7 +259,7 @@ mv "$trabajo/SHA256SUMS" "$iso/SHA256SUMS"
 # cada archivo (Rock Ridge) y cp las deja con la hora del build (#63).
 find "$iso" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 
-# 5. ISO híbrida (mismas opciones que el isobuilder de livecd-rootfs de Ubuntu 26.04).
+# 6. ISO híbrida (mismas opciones que el isobuilder de livecd-rootfs de Ubuntu 26.04).
 nombre="nuxai-$version-amd64.iso"
 paso "escribiendo $nombre"
 xorriso -as mkisofs -r -iso-level 3 -J -joliet-long -l \
