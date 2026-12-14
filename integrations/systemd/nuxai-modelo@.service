@@ -1,0 +1,57 @@
+# Instala el modelo inicial verificado por SHA-256 (ADR 0022, #124). Una
+# instancia por conexión a nuxai-modelo.socket; termina al acabar.
+#
+# Único servicio de IA con egreso antes del Sprint 6 (ADR 0014, ADR 0022):
+# solo mientras descarga lo que la persona pidió, y el programa solo conecta
+# por HTTPS a huggingface.co y sus CDN. Por eso no lleva IPAddressDeny=any
+# (los CDN no tienen IP fija); está en tests/security/egreso-por-nombre.list.
+[Unit]
+Description=Instalador del modelo de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0022-instalar-el-modelo-inicial.md
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/nuxai/nuxai-modelo servicio
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+User=nuxai-modelos
+Group=nuxai-modelos
+Slice=nuxai.slice
+# /var/lib/nuxai/modelos: el servicio es su dueño; el motor y el gateway leen.
+StateDirectory=nuxai/modelos
+StateDirectoryMode=0755
+UMask=0022
+# Una descarga de 1,2 GB por bloques de 1 MiB; ver ADR 0018.
+MemoryMax=128M
+TimeoutStartSec=infinity
+RuntimeMaxSec=3h
+
+# Red: sockets IP solo para descargar (ver arriba).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

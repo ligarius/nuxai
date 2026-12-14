@@ -8,6 +8,8 @@
 #   /usr/lib/sysusers.d/nuxai.conf                usuarios nuxai-ai, nuxai-motor y grupo nuxai
 #   /etc/nuxai/motor.conf                         modelo y parámetros del motor
 #   /var/lib/nuxai/modelos/                       modelos (vacía: la ISO no lleva modelos, #70)
+#   /usr/libexec/nuxai/nuxai-modelo y /usr/bin/nuxai-modelo  instalador del modelo inicial (ADR 0022)
+#   /usr/lib/nuxai/modelo-inicial.conf            modelo inicial: revisión y SHA-256 fijos
 #
 # Habilita el gateway y el socket del motor; el motor arranca con la primera
 # petición y se detiene por inactividad (ADR 0019). No crea los usuarios:
@@ -33,11 +35,17 @@ poner() { # $1 modo, $2 origen, $3 destino
 
 poner 0755 "$binario" /usr/libexec/nuxai/nuxai-ai-core
 poner 0644 "$s/nuxai-sysusers.conf" /usr/lib/sysusers.d/nuxai.conf
-for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
+for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service \
+  nuxai-modelo.socket nuxai-modelo@.service; do
   poner 0644 "$s/$u" "$unidades/$u"
 done
 poner 0644 "$s/nuxai-ai-core.service.d/llama-cpp.conf" "$unidades/nuxai-ai-core.service.d/llama-cpp.conf"
 poner 0644 "$s/motor.conf" /etc/nuxai/motor.conf
+poner 0755 "$repo/distro/ia/nuxai-modelo" /usr/libexec/nuxai/nuxai-modelo
+install -d -m 0755 "$raiz/usr/bin"
+ln -sfn /usr/libexec/nuxai/nuxai-modelo "$raiz/usr/bin/nuxai-modelo"
+echo "[instalar-ia] /usr/bin/nuxai-modelo"
+poner 0644 "$s/modelo-inicial.conf" /usr/lib/nuxai/modelo-inicial.conf
 install -d -m 0755 "$raiz/var/lib/nuxai" "$raiz/var/lib/nuxai/modelos"
 echo "[instalar-ia] /var/lib/nuxai/modelos/"
 
@@ -50,5 +58,7 @@ habilitar() { # $1 unidad, $2 objetivo
 }
 grep -qx 'WantedBy=multi-user.target' "$s/nuxai-ai-core.service"
 grep -qx 'WantedBy=sockets.target' "$s/nuxai-motor.socket"
+grep -qx 'WantedBy=sockets.target' "$s/nuxai-modelo.socket"
 habilitar nuxai-ai-core.service multi-user.target
 habilitar nuxai-motor.socket sockets.target
+habilitar nuxai-modelo.socket sockets.target

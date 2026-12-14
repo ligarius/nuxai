@@ -1,0 +1,316 @@
+#!/usr/bin/python3 -I
+"""nuxai-modelo: instala el modelo inicial de Nuxai (ADR 0022, #124).
+
+Para la persona (cuentas del grupo nuxai, sin sudo):
+
+  nuxai-modelo estado                    ¿está instalado el modelo inicial?
+  nuxai-modelo instalar                  lo descarga de la revisión fijada
+  nuxai-modelo instalar --desde ARCHIVO  lo instala desde un archivo, sin red
+
+El comando no escribe nada: habla por /run/nuxai/modelo.sock con el servicio
+nuxai-modelo@.service (activado por socket, usuario nuxai-modelos, sin root),
+que hace el trabajo con `nuxai-modelo servicio`. Con --desde, el comando lee el
+archivo con los permisos de la persona y lo envía por el socket.
+
+El servicio solo instala el modelo de /etc/nuxai/modelo-inicial.conf (si
+existe) o /usr/lib/nuxai/modelo-inicial.conf: revisión y SHA-256 fijos.
+Comprueba el espacio libre, escribe en <carpeta>/.parcial/, calcula la suma
+mientras llega el archivo, comprueba la cabecera GGUF y solo entonces lo
+renombra a su sitio. Si algo no coincide, borra el archivo.
+
+Descarga: solo HTTPS, y solo a huggingface.co y sus CDN (también en las
+redirecciones). Solo la biblioteca estándar de Python.
+"""
+
+from __future__ import annotations
+
+import errno
+import fcntl
+import hashlib
+import json
+import os
+import socket
+import ssl
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SOCKET = "/run/nuxai/modelo.sock"
+CONFS = ("/etc/nuxai/modelo-inicial.conf", "/usr/lib/nuxai/modelo-inicial.conf")
+CARPETA = "/var/lib/nuxai/modelos"
+# Hosts de Hugging Face (ADR 0022). La integridad la da la suma, no el host.
+HOSTS = ("huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cas-bridge.xethub.hf.co")
+BLOQUE = 1 << 20
+MARGEN = 64 << 20  # espacio libre que se deja además del modelo
+MAX_CABECERA = 4096
+
+
+class Error(Exception):
+    """Error que se cuenta a la persona tal cual."""
+
+
+# ---------------------------------------------------------------- configuración
+
+
+def leer_conf() -> dict[str, str]:
+    for ruta in (os.environ.get("NUXAI_MODELO_CONF"), *CONFS):
+        if ruta and os.path.isfile(ruta):
+            conf = {}
+            with open(ruta, encoding="utf-8") as f:
+                for linea in f:
+                    linea = linea.split("#", 1)[0].strip()
+                    if "=" in linea:
+                        k, v = linea.split("=", 1)
+                        conf[k.strip()] = v.strip()
+            faltan = [k for k in ("REPO", "REVISION", "ARCHIVO", "SHA256", "LICENCIA", "TAMANO_MAXIMO") if k not in conf]
+            if faltan:
+                raise Error(f"faltan {', '.join(faltan)} en {ruta}")
+            if len(conf["SHA256"]) != 64 or "/" in conf["ARCHIVO"] or conf["ARCHIVO"].startswith("."):
+                raise Error(f"{ruta} no es válida")
+            return conf
+    raise Error("no hay configuración del modelo inicial")
+
+
+def carpeta() -> str:
+    return os.environ.get("NUXAI_MODELO_DIR", CARPETA)
+
+
+def url_modelo(conf: dict[str, str]) -> str:
+    base = os.environ.get("NUXAI_MODELO_URL_BASE", "https://huggingface.co")
+    return f"{base}/{conf['REPO']}/resolve/{conf['REVISION']}/{urllib.parse.quote(conf['ARCHIVO'])}"
+
+
+# ---------------------------------------------------------------- servicio
+
+
+def host_permitido(url: str) -> bool:
+    partes = urllib.parse.urlsplit(url)
+    return partes.scheme == "https" and partes.hostname in HOSTS and partes.port in (None, 443)
+
+
+class SoloHostsPermitidos(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        if not host_permitido(newurl):
+            raise Error(f"redirección a un destino no permitido: {urllib.parse.urlsplit(newurl).hostname}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def avisar(salida, texto: str) -> None:
+    salida.write((texto + "\n").encode())
+    salida.flush()
+
+
+def espacio_libre(ruta: str) -> int:
+    st = os.statvfs(ruta)
+    return st.f_bavail * st.f_frsize
+
+
+def comprobar_espacio(ruta: str, tamano: int) -> None:
+    libre = espacio_libre(ruta)
+    if tamano + MARGEN > libre:
+        raise Error(f"no hay espacio: hacen falta {(tamano + MARGEN) >> 20} MiB y hay {libre >> 20} MiB libres")
+
+
+def es_gguf(cabecera: bytes) -> bool:
+    # Magia "GGUF" y versión 2 o 3 (uint32 little endian): no se carga nada.
+    return len(cabecera) >= 8 and cabecera[:4] == b"GGUF" and int.from_bytes(cabecera[4:8], "little") in (2, 3)
+
+
+def copiar_verificando(origen, conf: dict[str, str], tamano: int, salida) -> str:
+    """Copia `origen` (algo con .read) a la carpeta de modelos verificándolo."""
+    dir_modelos = carpeta()
+    parcial = os.path.join(dir_modelos, ".parcial")
+    os.makedirs(parcial, mode=0o700, exist_ok=True)
+    maximo = int(conf["TAMANO_MAXIMO"])
+    if tamano > maximo:
+        raise Error(f"el archivo mide {tamano} bytes y el modelo inicial no pasa de {maximo}")
+    comprobar_espacio(dir_modelos, tamano or maximo)
+    destino = os.path.join(dir_modelos, conf["ARCHIVO"])
+    temporal = os.path.join(parcial, conf["ARCHIVO"] + ".part")
+    suma = hashlib.sha256()
+    total = 0
+    cabecera = b""
+    ultimo_aviso = 0
+    try:
+        with open(temporal, "wb") as f:
+            while True:
+                bloque = origen.read(BLOQUE)
+                if not bloque:
+                    break
+                total += len(bloque)
+                if total > maximo:
+                    raise Error(f"el archivo pasa de {maximo} bytes: no es el modelo inicial")
+                if len(cabecera) < 8:
+                    cabecera += bloque[: 8 - len(cabecera)]
+                suma.update(bloque)
+                f.write(bloque)
+                if total - ultimo_aviso >= 100 << 20:
+                    ultimo_aviso = total
+                    avisar(salida, f"… {total >> 20} MiB")
+            f.flush()
+            os.fsync(f.fileno())
+        if tamano and total != tamano:
+            raise Error(f"llegaron {total} bytes de {tamano}: copia incompleta")
+        if not es_gguf(cabecera):
+            raise Error("el archivo no es un modelo GGUF")
+        if suma.hexdigest() != conf["SHA256"]:
+            raise Error("la suma SHA-256 no coincide: el archivo no es el modelo inicial y se descarta")
+        os.chmod(temporal, 0o644)
+        os.rename(temporal, destino)
+        fd = os.open(dir_modelos, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        if os.path.exists(temporal):
+            os.unlink(temporal)
+    return destino
+
+
+def instalado(conf: dict[str, str]) -> bool:
+    return os.path.isfile(os.path.join(carpeta(), conf["ARCHIVO"]))
+
+
+def descargar(conf: dict[str, str], salida) -> str:
+    url = url_modelo(conf)
+    if not host_permitido(url):
+        raise Error(f"destino no permitido: {urllib.parse.urlsplit(url).hostname}")
+    avisar(salida, f"Descargando {conf['REPO']}@{conf['REVISION'][:12]} ({conf['ARCHIVO']}, licencia {conf['LICENCIA']})")
+    abridor = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()), SoloHostsPermitidos()
+    )
+    try:
+        with abridor.open(urllib.request.Request(url, headers={"User-Agent": "nuxai-modelo"}), timeout=60) as r:
+            tamano = int(r.headers.get("Content-Length") or 0)
+            return copiar_verificando(r, conf, tamano, salida)
+    except urllib.error.URLError as e:
+        raise Error(f"no se pudo descargar: {e.reason}") from None
+    except (TimeoutError, ConnectionError) as e:
+        raise Error(f"la descarga se cortó: {e}") from None
+
+
+class Limitado:
+    """Lee como mucho `restante` bytes de un flujo."""
+
+    def __init__(self, flujo, restante: int) -> None:
+        self.flujo, self.restante = flujo, restante
+
+    def read(self, n: int) -> bytes:
+        if self.restante <= 0:
+            return b""
+        datos = self.flujo.read(min(n, self.restante))
+        self.restante -= len(datos)
+        return datos
+
+
+def servicio() -> int:
+    """Atiende una conexión: stdin y stdout son el socket (StandardInput=socket)."""
+    entrada, salida = sys.stdin.buffer, sys.stdout.buffer
+    try:
+        linea = entrada.readline(MAX_CABECERA)
+        try:
+            pedido = json.loads(linea)
+        except ValueError:
+            raise Error("petición ilegible") from None
+        conf = leer_conf()
+        orden = pedido.get("orden")
+        if orden == "estado":
+            estado = "instalado" if instalado(conf) else "no instalado"
+            avisar(salida, f"OK {conf['ARCHIVO']} {estado} (licencia {conf['LICENCIA']})")
+            return 0
+        if orden not in ("descargar", "importar"):
+            raise Error("orden desconocida")
+        os.makedirs(carpeta(), exist_ok=True)
+        with open(os.path.join(carpeta(), ".bloqueo"), "w") as bloqueo:
+            try:
+                fcntl.flock(bloqueo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as e:
+                if e.errno in (errno.EAGAIN, errno.EACCES):
+                    raise Error("ya hay una instalación en curso") from None
+                raise
+            if instalado(conf):
+                avisar(salida, f"OK {conf['ARCHIVO']} ya estaba instalado")
+                return 0
+            if orden == "descargar":
+                destino = descargar(conf, salida)
+            else:
+                tamano = int(pedido.get("tamano", 0))
+                if tamano <= 0:
+                    raise Error("falta el tamaño del archivo")
+                avisar(salida, f"Instalando {conf['ARCHIVO']} desde un archivo local (licencia {conf['LICENCIA']})")
+                destino = copiar_verificando(Limitado(entrada, tamano), conf, tamano, salida)
+        avisar(salida, f"OK instalado en {destino} (SHA-256 verificado)")
+        return 0
+    except Error as e:
+        avisar(salida, f"ERROR {e}")
+        return 1
+    except OSError as e:
+        avisar(salida, f"ERROR {e.strerror or e}")
+        return 1
+
+
+# ---------------------------------------------------------------- comando
+
+
+def conectar() -> socket.socket:
+    ruta = os.environ.get("NUXAI_MODELO_SOCKET", SOCKET)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(ruta)
+    except PermissionError:
+        raise Error(f"sin permiso para {ruta}: tu cuenta tiene que estar en el grupo nuxai") from None
+    except OSError as e:
+        raise Error(f"el servicio de modelos no responde en {ruta}: {e.strerror}") from None
+    return s
+
+
+def pedir(pedido: dict, archivo: str | None = None) -> int:
+    s = conectar()
+    with s:
+        try:
+            s.sendall((json.dumps(pedido) + "\n").encode())
+            if archivo:
+                with open(archivo, "rb") as f:
+                    while bloque := f.read(BLOQUE):
+                        s.sendall(bloque)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # el servicio cortó antes (por ejemplo, sin espacio): su motivo llega abajo
+        resultado = 1
+        for linea in s.makefile("rb"):
+            texto = linea.decode(errors="replace").rstrip("\n")
+            print(texto, flush=True)
+            if texto.startswith("OK "):
+                resultado = 0
+        return resultado
+
+
+USO = """uso: nuxai-modelo estado
+       nuxai-modelo instalar [--desde ARCHIVO]"""
+
+
+def main(args: list[str]) -> int:
+    try:
+        if args == ["servicio"]:
+            return servicio()
+        if args == ["estado"]:
+            return pedir({"orden": "estado"})
+        if args == ["instalar"]:
+            return pedir({"orden": "descargar"})
+        if len(args) == 3 and args[:2] == ["instalar", "--desde"]:
+            archivo = args[2]
+            try:
+                tamano = os.stat(archivo).st_size
+            except OSError as e:
+                raise Error(f"no se puede leer {archivo}: {e.strerror}") from None
+            return pedir({"orden": "importar", "tamano": tamano}, archivo)
+        print(USO, file=sys.stderr)
+        return 2
+    except Error as e:
+        print(f"nuxai-modelo: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

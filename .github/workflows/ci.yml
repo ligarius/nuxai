@@ -233,3 +233,5 @@ jobs:
         run: tests/unit/unidades-systemd.sh
       - name: Gateway y motor instalados en la imagen (#123)
         run: tests/unit/ia-imagen.sh
+      - name: nuxai-modelo instala solo el modelo inicial verificado (ADR 0022, #124)
+        run: tests/unit/nuxai-modelo.sh
