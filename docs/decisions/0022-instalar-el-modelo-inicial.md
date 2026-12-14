@@ -1,6 +1,6 @@
 # ADR 0022: Instalar el modelo inicial antes del Model Manager
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-14, Liga)
 - Fecha: 2026-12-14
 
 ## Contexto
