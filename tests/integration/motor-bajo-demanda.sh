@@ -109,9 +109,10 @@ CONF
     falla "nobody pudo usar nuxai-modelo: $(cat /tmp/modelo.txt)"
   fi
   # El cliente termina al leer la última línea; la instancia del servicio
-  # sale justo después. Se le dan hasta 10 s para irse.
-  for _ in $(seq 1 20); do pgrep -f "nuxai-modelo servicio" >/dev/null || break; sleep 0.5; done
-  if pgrep -af "nuxai-modelo servicio"; then
+  # sale justo después. Se le dan hasta 10 s para irse. Se busca por usuario:
+  # con -f el patrón coincidiría con la línea de órdenes de este mismo script.
+  for _ in $(seq 1 20); do pgrep -u nuxai-modelos >/dev/null || break; sleep 0.5; done
+  if pgrep -a -u nuxai-modelos; then
     falla "nuxai-modelo sigue corriendo 10 s después"; systemctl list-units --no-pager --all "nuxai-modelo@*" || true
   else
     ok "nuxai-modelo no queda residente"
