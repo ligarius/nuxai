@@ -108,6 +108,9 @@ export RUSTFLAGS="--remap-path-prefix=$CARGO_HOME=/cargo --remap-path-prefix=$re
 if [ -f /etc/nuxai-ca-extra.crt ]; then export CARGO_HTTP_CAINFO="$trabajo/ca.crt"; fi
 cargo build --locked --release --manifest-path "$repo/Cargo.toml" -p nuxai-ai-core
 gateway="$CARGO_TARGET_DIR/release/nuxai-ai-core"
+# Crates que entran en el binario (y macros de compilación), para el SBOM.
+cargo tree --locked --offline --manifest-path "$repo/Cargo.toml" -p nuxai-ai-core \
+  -e normal,build --prefix none --format '{p}' >"$trabajo/crates.txt"
 unset CARGO_HOME CARGO_TARGET_DIR RUSTFLAGS CARGO_HTTP_CAINFO
 
 # 3. Raíz del sistema.
@@ -209,7 +212,9 @@ chroot "$raiz" dpkg-query -W --showformat='${Package} ${Version}\n' >"$iso/caspe
 # cambian entre construcciones según el sistema de archivos de trabajo (#63).
 find "$raiz" -xdev \( -type f -o -type l \) -printf '%s\n' | awk '{t += $1} END {printf "%d\n", t}' >"$iso/casper/filesystem.size"
 # SBOM SPDX de los paquetes de la imagen (ADR 0017, #63).
+# Incluye el AI Gateway y sus crates, que no son paquetes de dpkg (#123).
 python3 "$repo/scripts/build/sbom-spdx.py" --raiz "$raiz" --nombre "nuxai-$version-amd64" \
+  --gateway /usr/libexec/nuxai/nuxai-ai-core --cargo-lock "$repo/Cargo.lock" --crates "$trabajo/crates.txt" \
   >"$trabajo/nuxai-$version-amd64.spdx.json"
 mksquashfs "$raiz" "$iso/casper/filesystem.squashfs" \
   -noappend -comp xz -xattrs -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'

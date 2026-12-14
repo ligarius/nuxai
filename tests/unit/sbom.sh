@@ -4,7 +4,10 @@
 # en el propio contenedor con scripts/build/sbom-spdx.py y comprueba que:
 #   1. pyspdxtools (python3-spdx-tools del archivo) lo valida como SPDX 2.3;
 #   2. lista cada paquete de dpkg con su versión y su purl pkg:deb/ubuntu;
-#   3. dos ejecuciones con el mismo SOURCE_DATE_EPOCH dan el mismo archivo.
+#   3. dos ejecuciones con el mismo SOURCE_DATE_EPOCH dan el mismo archivo;
+#   4. con --gateway, el AI Gateway (binario que no es de dpkg, #123) aparece
+#      con su versión, licencia y suma, y sus crates con purl pkg:cargo y la
+#      suma de Cargo.lock.
 # Uso: tests/unit/sbom.sh
 set -euo pipefail
 
@@ -50,6 +53,31 @@ assert bash["versionInfo"] == v, bash
 refs = [r["referenceLocator"] for r in bash["externalRefs"] if r["referenceType"] == "purl"]
 assert refs and refs[0].startswith("pkg:deb/ubuntu/bash@"), refs
 assert doc["creationInfo"]["created"] == "2025-12-10T00:00:00Z", doc["creationInfo"]
+PY
+
+  # 4. Gateway: /usr/bin/true hace de binario; lista de crates como la que da cargo tree.
+  printf "%s\n" "nuxai-ai-core v0.1.0 (/nuxai/services/ai-core)" "axum v0.8.9" "serde_derive v1.0.230 (proc-macro)" "axum v0.8.9 (*)" >"$t/crates.txt"
+  python3 /repo/scripts/build/sbom-spdx.py --raiz / --nombre nuxai-prueba \
+    --gateway /usr/bin/true --cargo-lock /repo/Cargo.lock --crates "$t/crates.txt" >"$t/g.spdx.json"
+  pyspdxtools -i "$t/g.spdx.json" >"$t/valida-g.txt" 2>&1 || { falla "pyspdxtools no valida el SBOM con gateway:"; cat "$t/valida-g.txt"; }
+  python3 - "$t/g.spdx.json" /repo/Cargo.lock <<PY && ok "el gateway y sus crates están en el SBOM" || falla "falta el gateway o sus crates en el SBOM"
+import hashlib, json, sys, tomllib
+doc = json.load(open(sys.argv[1]))
+lock = {(p["name"], p["version"]): p for p in tomllib.load(open(sys.argv[2], "rb"))["package"]}
+por_nombre = {p["name"]: p for p in doc["packages"]}
+gw = por_nombre["nuxai-ai-core"]
+assert gw["versionInfo"] == "0.1.0", gw
+assert gw["licenseDeclared"] == "GPL-3.0-only", gw
+suma = hashlib.sha256(open("/usr/bin/true", "rb").read()).hexdigest()
+assert {"algorithm": "SHA256", "checksumValue": suma} in gw["checksums"], gw
+ax = por_nombre["axum"]
+assert ax["externalRefs"][0]["referenceLocator"] == "pkg:cargo/axum@0.8.9", ax
+assert ax["checksums"] == [{"algorithm": "SHA256", "checksumValue": lock[("axum", "0.8.9")]["checksum"]}], ax
+assert "serde_derive" in por_nombre
+assert sum(1 for p in doc["packages"] if p["name"] == "axum") == 1
+rel = {(r["spdxElementId"], r["relationshipType"], r["relatedSpdxElement"]) for r in doc["relationships"]}
+assert ("SPDXRef-Sistema", "CONTAINS", gw["SPDXID"]) in rel
+assert (gw["SPDXID"], "DEPENDS_ON", ax["SPDXID"]) in rel
 PY
 
   if cmp -s "$t/a.spdx.json" "$t/b.spdx.json"; then
