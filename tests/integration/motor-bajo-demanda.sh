@@ -108,7 +108,14 @@ CONF
   else
     falla "nobody pudo usar nuxai-modelo: $(cat /tmp/modelo.txt)"
   fi
-  if pgrep -f "nuxai-modelo servicio" >/dev/null; then falla "nuxai-modelo sigue corriendo"; else ok "nuxai-modelo no queda residente"; fi
+  # El cliente termina al leer la última línea; la instancia del servicio
+  # sale justo después. Se le dan hasta 10 s para irse.
+  for _ in $(seq 1 20); do pgrep -f "nuxai-modelo servicio" >/dev/null || break; sleep 0.5; done
+  if pgrep -af "nuxai-modelo servicio"; then
+    falla "nuxai-modelo sigue corriendo 10 s después"; systemctl list-units --no-pager --all "nuxai-modelo@*" || true
+  else
+    ok "nuxai-modelo no queda residente"
+  fi
 
   # 1. Sin peticiones no hay motor.
   if [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then
