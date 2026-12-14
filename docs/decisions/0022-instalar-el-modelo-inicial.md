@@ -32,6 +32,7 @@ Un servicio mínimo, `nuxai-modelo`, instala **solo el modelo inicial fijado**, 
    - El programa solo conecta por HTTPS a `huggingface.co` y sigue redirecciones únicamente a `cdn-lfs.huggingface.co` y a subdominios de `hf.co`, el dominio de sus CDN (por ejemplo `cdn-lfs.hf.co`, `cas-bridge.xethub.hf.co` o `us.aws.cdn.hf.co`, que cambia según la región del cliente); cualquier otro destino corta la descarga. La integridad no depende de los hosts: la da la suma.
    - Con `--desde` no hay conexiones de red.
    - `tests/security/egreso-por-nombre.list` registra la excepción para la unidad `nuxai-modelo@.service` con sus hosts (`egreso-permitido.list` va por IP y no sirve aquí). La prueba de egreso sigue exigiendo cero paquetes de todo lo demás del slice, y cero de `nuxai-modelo` cuando no se pidió una descarga.
+   - Cómo lo tratan las pruebas: `tests/unit/unidades-systemd.sh` acepta sin `IPAddressDeny=any` solo las unidades de esa lista, y a ellas les exige `User=` y `RestrictAddressFamilies=`. `tests/security/egreso-test.sh` revisa los servicios que están corriendo en el slice; una instancia de `nuxai-modelo` solo existe durante una descarga pedida, así que esa prueba sigue exigiendo `IPAddressDeny=any` a todo lo que corre.
    - Cuando exista el modo offline estricto (Sprint 11), también corta esta descarga.
 7. **Herramientas.** Python 3 de la imagen con la biblioteca estándar (`urllib`, `hashlib`, `ssl` con las CA del sistema). Ninguna dependencia nueva.
 
