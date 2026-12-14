@@ -40,7 +40,10 @@ SOCKET = "/run/nuxai/modelo.sock"
 CONFS = ("/etc/nuxai/modelo-inicial.conf", "/usr/lib/nuxai/modelo-inicial.conf")
 CARPETA = "/var/lib/nuxai/modelos"
 # Hosts de Hugging Face (ADR 0022). La integridad la da la suma, no el host.
-HOSTS = ("huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cas-bridge.xethub.hf.co")
+HOSTS = ("huggingface.co", "cdn-lfs.huggingface.co")
+# Dominio de sus CDN: el subdominio cambia según la región (us.aws.cdn.hf.co,
+# cas-bridge.xethub.hf.co, cdn-lfs.hf.co...), así que se acepta cualquiera.
+DOMINIO_CDN = "hf.co"
 BLOQUE = 1 << 20
 MARGEN = 64 << 20  # espacio libre que se deja además del modelo
 MAX_CABECERA = 4096
@@ -86,7 +89,9 @@ def url_modelo(conf: dict[str, str]) -> str:
 
 def host_permitido(url: str) -> bool:
     partes = urllib.parse.urlsplit(url)
-    return partes.scheme == "https" and partes.hostname in HOSTS and partes.port in (None, 443)
+    host = partes.hostname or ""
+    del_cdn = host.endswith("." + DOMINIO_CDN)
+    return partes.scheme == "https" and (host in HOSTS or del_cdn) and partes.port in (None, 443)
 
 
 class SoloHostsPermitidos(urllib.request.HTTPRedirectHandler):

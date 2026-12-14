@@ -38,7 +38,9 @@ done
 esperar /usr/lib/nuxai/modelo-inicial.conf 644
 a="$(sed -n 's/^NUXAI_MODELO=.*\///p' "$raiz/etc/nuxai/motor.conf" 2>/dev/null)"
 b="$(sed -n 's/^ARCHIVO=//p' "$raiz/usr/lib/nuxai/modelo-inicial.conf" 2>/dev/null)"
-[ -n "$a" ] && [ "$a" = "$b" ] || falla "motor.conf ($a) y modelo-inicial.conf ($b) no hablan del mismo archivo"
+if [ -z "$a" ] || [ "$a" != "$b" ]; then
+  falla "motor.conf ($a) y modelo-inicial.conf ($b) no hablan del mismo archivo"
+fi
 dropin=/usr/lib/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf
 esperar "$dropin" 644
 esperar /etc/nuxai/motor.conf 644

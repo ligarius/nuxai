@@ -105,6 +105,10 @@ m = importlib.util.module_from_spec(importlib.util.spec_from_loader("nuxai_model
 cargador.exec_module(m)
 assert m.host_permitido("https://huggingface.co/a/b")
 assert m.host_permitido("https://cas-bridge.xethub.hf.co/x")
+# El CDN cambia según la región: la descarga real en CI fue a us.aws.cdn.hf.co.
+assert m.host_permitido("https://us.aws.cdn.hf.co/x")
+assert not m.host_permitido("https://hf.co.example.com/x")
+assert not m.host_permitido("https://evilhf.co/x")
 assert not m.host_permitido("https://huggingface.co.example.com/x")
 assert not m.host_permitido("https://huggingface.co:8443/x")
 assert not m.host_permitido("http://cdn-lfs.hf.co/x")

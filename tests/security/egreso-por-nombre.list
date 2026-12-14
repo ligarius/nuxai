@@ -6,4 +6,4 @@
 #
 # La prueba de egreso no los arranca: sin una descarga pedida, su contador
 # tiene que seguir en cero como el del resto del slice.
-nuxai-modelo@.service huggingface.co,cdn-lfs.huggingface.co,cdn-lfs.hf.co,cas-bridge.xethub.hf.co   # ADR 0022
+nuxai-modelo@.service huggingface.co,cdn-lfs.huggingface.co,*.hf.co   # ADR 0022
