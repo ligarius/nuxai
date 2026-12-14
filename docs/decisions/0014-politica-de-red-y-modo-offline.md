@@ -20,6 +20,7 @@ Local-first y "nunca enviar información local a servicios externos en silencio"
 | --- | --- | --- | --- |
 | `nuxai-ai-core` (gateway) | 4 | Ninguno | `IPAddressDeny=any` y `RestrictAddressFamilies=AF_UNIX`: ni siquiera puede crear sockets de red |
 | Motor `llama-server` | 5 | Ninguno | Igual que el gateway; escucha en un socket Unix ([ADR 0019](0019-ciclo-de-vida-del-motor.md)) |
+| `nuxai-modelo` (instalar el modelo inicial) | 5 | HTTPS a `huggingface.co` y sus CDN, solo durante una descarga que la persona pidió; ninguno con `--desde` | [ADR 0022](0022-instalar-el-modelo-inicial.md) (propuesto): usuario propio, lista de hosts en el programa y suma fija |
 | Router hacia el proveedor cloud | 6 | Solo el proveedor autorizado, solo con permiso de la persona | Se decide en el ADR del Sprint 6 (cómo filtrar por destino, que no es una IP fija) |
 | Model Manager | 7 | HTTPS a las fuentes de modelos permitidas ([ADR 0013](0013-cache-unica-de-modelos.md)), solo mientras descarga lo que la persona pidió | Se decide en el Sprint 7 |
 | `ai-agentd`, `ai-indexer`, `ai-memory` | 12–16 | Ninguno en la beta | Igual que el gateway |
