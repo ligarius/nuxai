@@ -17,7 +17,7 @@
 # El archivo tiene líneas CLAVE=valor (no se ejecuta como shell):
 #   DISCO=/dev/vda             disco de destino (obligatorio)
 #   CONFIRMAR=BORRAR-TODO      confirmación explícita de que se borra el disco (obligatorio)
-#   USUARIO=nuxai              usuario administrador (obligatorio)
+#   USUARIO=ana                usuario administrador (obligatorio)
 #   CLAVE=...                  contraseña del usuario (obligatorio)
 #   FRASE_LUKS=...             frase de cifrado del disco (obligatorio)
 #   NOMBRE_EQUIPO=nuxai        nombre del equipo
@@ -57,6 +57,11 @@ zona="${c[ZONA]:-America/Santiago}"
 [ "${c[CONFIRMAR]:-}" = "BORRAR-TODO" ] || fallo "falta CONFIRMAR=BORRAR-TODO: este instalador borra el disco"
 [ -b "$disco" ] || fallo "DISCO no es un dispositivo de bloques: $disco"
 [[ "$usuario" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || fallo "USUARIO inválido"
+# El sistema copiado trae los usuarios y grupos de la imagen (root, nuxai,
+# nuxai-ai, ...): useradd no puede crear uno con el mismo nombre.
+if getent passwd "$usuario" >/dev/null || getent group "$usuario" >/dev/null; then
+  fallo "USUARIO \"$usuario\" ya existe en el sistema (elige otro nombre)"
+fi
 [ "${#clave_usuario}" -ge 8 ] || fallo "CLAVE debe tener al menos 8 caracteres"
 [ "${#frase}" -ge 8 ] || fallo "FRASE_LUKS debe tener al menos 8 caracteres"
 [[ "$equipo" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || fallo "NOMBRE_EQUIPO inválido"
@@ -171,7 +176,8 @@ sed -i "s/^# *\($idioma UTF-8\)/\1/" "$destino/etc/locale.gen"
 enjaulado locale-gen >/dev/null
 echo "LANG=$idioma" >"$destino/etc/default/locale"
 
-enjaulado useradd -m -s /bin/bash -G sudo,adm "$usuario"
+# Grupo nuxai: puede usar el AI Gateway (ADR 0021, #123).
+enjaulado useradd -m -s /bin/bash -G sudo,adm,nuxai "$usuario"
 printf '%s:%s\n' "$usuario" "$clave_usuario" | enjaulado chpasswd
 
 # Pasos comunes con Calamares: quitar lo de la imagen live, snapper sobre

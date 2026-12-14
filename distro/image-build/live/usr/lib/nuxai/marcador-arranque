@@ -5,6 +5,12 @@
 #
 #   NUXAI-BOOT-OK modo=<live|instalado> firmware=<bios|uefi> secureboot=<on|off|n/a>
 #                 tpm=<si|no> raiz=<tipo> cifrado=<luks2|...|no> zram=<MiB|no>
+#                 ia=<estado del AI Gateway|no> motor=<parado|activo> grupo-ia=<si|no|n/a>
+#
+# ia: engine_state de /health del gateway (sin-modelo, listo, cargando) o "no"
+# si el gateway no responde. motor: si llama-server está en marcha (sin
+# peticiones debe estar parado, ADR 0019). grupo-ia: si el usuario de la
+# sesión gráfica (o, sin sesión, toda cuenta de persona) está en el grupo nuxai.
 #
 # - En la ISO live cuenta la sesión del usuario live (labwc de un UID >= 1000).
 # - En el sistema instalado, sin sesión iniciada, cuenta el greeter de SDDM (labwc).
@@ -64,13 +70,57 @@ zram_mib() {
   awk '$1 ~ /^\/dev\/zram/ { s += $3 } END { if (s) printf "%d", s / 1024; else print "no" }' /proc/swaps
 }
 
+# Estado del AI Gateway por su socket (/health no necesita token).
+estado_ia() {
+  python3 -I - <<'PY' 2>/dev/null || echo no
+import json, socket
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(5)
+s.connect("/run/nuxai/ai-core/gateway.sock")
+s.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+datos = b""
+while True:
+    parte = s.recv(4096)
+    if not parte:
+        break
+    datos += parte
+cabecera, _, cuerpo = datos.partition(b"\r\n\r\n")
+if b" 200 " not in cabecera.split(b"\r\n")[0]:
+    raise SystemExit(1)
+print(json.loads(cuerpo)["engine_state"])
+PY
+}
+
+motor() { if pgrep -x llama-server >/dev/null; then echo activo; else echo parado; fi; }
+
+# ¿Las personas usuarias pueden usar el gateway (grupo nuxai)? Con sesión
+# gráfica, su usuario (labwc con UID >= 1000); sin sesión (greeter del sistema
+# instalado), todas las cuentas con UID de 1000 a 59999.
+grupo_ia() {
+  local uid usuarios u
+  uid="$(ps -C labwc -o uid= 2>/dev/null | awk '$1 >= 1000 { print $1; exit }')"
+  if [ -n "$uid" ]; then
+    usuarios="$(id -nu "$uid")"
+  else
+    usuarios="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }')"
+  fi
+  if [ -z "$usuarios" ]; then echo n/a; return; fi
+  for u in $usuarios; do
+    id -nG "$u" | tr ' ' '\n' | grep -qx nuxai || { echo no; return; }
+  done
+  echo si
+}
+
 for ((i = 0; i < limite; i += 5)); do
   if ps -C labwc -o uid= 2>/dev/null | awk -v min="$uid_min" '$1 >= min { ok = 1 } END { exit !ok }'; then
-    decir "NUXAI-BOOT-OK $detalle zram=$(zram_mib)"
+    # El gateway arranca en multi-user.target, antes que la sesión; se le da
+    # un margen por si la máquina va lenta.
+    for _ in $(seq 12); do [ -S /run/nuxai/ai-core/gateway.sock ] && break; sleep 5; done
+    decir "NUXAI-BOOT-OK $detalle zram=$(zram_mib) ia=$(estado_ia) motor=$(motor) grupo-ia=$(grupo_ia)"
     exit 0
   fi
   sleep 5
 done
 
-decir "NUXAI-BOOT-FAIL sin entorno gráfico en ${limite}s $detalle zram=$(zram_mib)"
+decir "NUXAI-BOOT-FAIL sin entorno gráfico en ${limite}s $detalle zram=$(zram_mib) ia=$(estado_ia)"
 exit 1

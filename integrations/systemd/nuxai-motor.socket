@@ -1,0 +1,20 @@
+# Socket del motor de IA (ADR 0019): el gateway se conecta aquí y systemd
+# arranca el motor con la primera conexión. Solo el usuario del gateway
+# (nuxai-ai) puede usarlo: las aplicaciones pasan siempre por el gateway.
+[Unit]
+Description=Socket del motor de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0019-ciclo-de-vida-del-motor.md
+
+[Socket]
+ListenStream=/run/nuxai/motor.sock
+SocketUser=nuxai-ai
+SocketGroup=nuxai
+SocketMode=0600
+DirectoryMode=0755
+Accept=no
+# Sin esto systemd activaría nuxai-motor.service (mismo nombre), que no sabe
+# usar un socket heredado; la conexión la recibe el puente.
+Service=nuxai-motor-proxy.service
+
+[Install]
+WantedBy=sockets.target

@@ -4,3 +4,4 @@ out/
 # Bytecode de Python
 __pycache__/
 *.pyc
+target/

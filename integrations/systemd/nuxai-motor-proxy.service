@@ -1,0 +1,47 @@
+# Puente entre el socket activado por systemd y llama-server (ADR 0019).
+# llama-server no acepta un socket heredado, así que systemd-socket-proxyd
+# recibe la conexión, arranca el motor (Requires=) y reenvía los bytes a su
+# socket Unix. Tras NUXAI_INACTIVIDAD sin conexiones el puente termina y,
+# como el motor tiene StopWhenUnneeded=yes, systemd lo detiene y libera la RAM.
+[Unit]
+Description=Puente del motor de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0019-ciclo-de-vida-del-motor.md
+Requires=nuxai-motor.socket nuxai-motor.service
+After=nuxai-motor.socket nuxai-motor.service
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/nuxai/motor.conf
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=${NUXAI_INACTIVIDAD} /run/nuxai/motor/llama.sock
+User=nuxai-motor
+Group=nuxai-motor
+Slice=nuxai.slice
+MemoryMax=16M
+
+# Red (ADR 0014): solo sockets Unix.
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

@@ -1,0 +1,73 @@
+# Local-first verificable (ADR 0014): egreso y escucha de los servicios de
+# nuxai.slice, con el gateway instalado como en la distro (unidad systemd).
+# Corre en el runner porque necesita systemd como PID 1, cgroup v2 y nftables.
+name: Local-first
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: local-first-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  egreso:
+    name: Prueba de egreso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar el gateway
+        run: cargo build --locked --release
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nftables
+          nft --version
+          systemctl --version | head -1
+      - name: Unidades válidas
+        run: |
+          sudo install -D -m 0755 target/release/nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core
+          systemd-analyze verify integrations/systemd/nuxai.slice integrations/systemd/nuxai-ai-core.service
+      - name: Sin egreso (modo normal)
+        run: sudo tests/security/egreso-test.sh --modo normal
+      - name: Sin egreso (modo offline estricto)
+        run: sudo tests/security/egreso-test.sh --modo offline
+      - name: Detecta un servicio que intenta salir aunque systemd lo bloquee
+        run: |
+          if sudo tests/security/egreso-test.sh --intruso con-deny; then
+            echo "La prueba debía fallar con un servicio intruso"; exit 1
+          fi
+      - name: Detecta un servicio sin IPAddressDeny
+        run: |
+          if sudo tests/security/egreso-test.sh --intruso sin-deny; then
+            echo "La prueba debía fallar con un servicio intruso"; exit 1
+          fi
+
+  escucha:
+    name: Prueba de escucha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar el gateway
+        run: cargo build --locked --release
+      - name: Nada escucha fuera de loopback
+        run: sudo tests/security/escucha-test.sh
+      - name: Detecta un servidor en 0.0.0.0
+        run: |
+          if sudo tests/security/escucha-test.sh --intruso; then
+            echo "La prueba debía fallar con un servidor en 0.0.0.0"; exit 1
+          fi

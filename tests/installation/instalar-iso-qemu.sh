@@ -184,7 +184,8 @@ if [[ "$linea" != NUXAI-BOOT-OK* ]]; then
   tail -n 60 "$log2" >&2
   exit 1
 fi
-esperado=(modo=instalado raiz=btrfs cifrado=luks2)
+# AI Gateway instalado y sin modelo, motor parado y el usuario en el grupo nuxai (#123).
+esperado=(modo=instalado raiz=btrfs cifrado=luks2 ia=sin-modelo motor=parado grupo-ia=si)
 if [ "$modo" = sb ]; then esperado+=(firmware=uefi secureboot=on tpm=si); else esperado+=(firmware=bios); fi
 for e in "${esperado[@]}"; do
   [[ " $linea " == *" $e "* ]] || { echo "FALLO: falta \"$e\" en: $linea" >&2; exit 1; }

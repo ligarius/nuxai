@@ -1,0 +1,63 @@
+# Motor de IA de Nuxai: llama-server de Ubuntu 26.04 con un solo modelo
+# (ADR 0012, ADR 0019, ADR 0021). No se arranca solo: lo arranca el puente
+# (nuxai-motor-proxy.service) con la primera petición y se detiene cuando el
+# puente termina por inactividad. Escucha solo en un socket Unix (ADR 0014).
+# El modelo y los parámetros están en /etc/nuxai/motor.conf.
+[Unit]
+Description=Motor de IA de Nuxai (llama.cpp)
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0019-ciclo-de-vida-del-motor.md
+StopWhenUnneeded=yes
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/nuxai/motor.conf
+# --no-repack: sin la copia reordenada de los pesos en memoria anónima
+# (Qwen3.5 2B: 728 → 237 MiB, misma velocidad; medido en #115/#116).
+ExecStart=/usr/bin/llama-server --model ${NUXAI_MODELO} --alias ${NUXAI_MODELO_ID} \
+  --host /run/nuxai/motor/llama.sock --no-webui --no-repack \
+  --ctx-size ${NUXAI_CONTEXTO} --threads ${NUXAI_HILOS} --parallel 1
+# El motor se da por arrancado cuando su socket existe; así el puente no
+# conecta antes de tiempo. Mientras carga el modelo responde 503 y el
+# gateway informa el estado "cargando".
+ExecStartPost=/bin/sh -c 'for _ in $(seq 400); do [ -S /run/nuxai/motor/llama.sock ] && exit 0; sleep 0.05; done; exit 1'
+User=nuxai-motor
+Group=nuxai-motor
+Slice=nuxai.slice
+RuntimeDirectory=nuxai/motor
+RuntimeDirectoryMode=0700
+Restart=no
+
+# Memoria (ADR 0018), provisional: Qwen3.5 2B Q4_K_M son 1,2 GB de archivo
+# mapeado (cuentan en el cgroup como caché) más ~240 MiB anónimos con 4096
+# de contexto. Se ajusta con la medición en la VM de 4 GB.
+MemoryHigh=1800M
+MemoryMax=2200M
+
+# Red (ADR 0014): ningún egreso y solo sockets Unix.
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

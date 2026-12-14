@@ -49,7 +49,7 @@ flowchart TB
     desk["Wayland + labwc + LXQt, portales, D-Bus"]
   end
 
-  C2 -- "HTTP + WebSocket sobre socket Unix<br/>(token local)" --> gateway
+  C2 -- "HTTP + SSE sobre socket Unix<br/>(token local)" --> gateway
   C2 -- "D-Bus" --> desk
   gateway --> router
   router --> policy
@@ -103,7 +103,7 @@ Las carpetas de cada servicio existen en [`services/`](../../services/). La espe
 
 | De → A | Transporte | Formato | Autenticación |
 |---|---|---|---|
-| Apps y shell → AI Gateway | HTTP sobre socket Unix; WebSocket para streaming y eventos | API compatible con OpenAI (chat, modelos, herramientas) | Token local con los permisos del usuario |
+| Apps y shell → AI Gateway | HTTP sobre socket Unix; streaming con SSE como la API de OpenAI ([ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md)) | API compatible con OpenAI (chat, modelos, herramientas) | Token local con los permisos del usuario |
 | Entre servicios propios | Socket Unix | HTTP/JSON interno, versionado | Credenciales del socket (usuario del proceso) y permisos del archivo |
 | Servicios ↔ escritorio | D-Bus de sesión | Interfaces propias, se definen en el Sprint 11 | Política de D-Bus |
 | Router → llama.cpp / Ollama / vLLM / LocalAI | HTTP en `127.0.0.1` o socket Unix | API propia de cada runtime, detrás de un adaptador | Local; nunca expuesto a la red |
@@ -135,7 +135,7 @@ Reglas que todos los contratos cumplen ([ADR 0005](../decisions/0005-seguridad-p
 | Método de construcción de la ISO, sistema de archivos y snapshots | ADR 0007, Sprint 3 |
 | Sandbox de agentes (bubblewrap + seccomp o contenedores) | Sprint 14 (ADR 0016) |
 | Proveedor cloud inicial | Sprint 6 |
-| Arquitectura definitiva del AI Gateway | Sprint 4 |
+| Arquitectura definitiva del AI Gateway | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md), aceptado |
 | Presupuesto de RAM de Tauri | Sprint 8 |
 
 Plan de pruebas: [tests/README.md](../../tests/README.md). Roadmap: [docs/roadmap/README.md](../roadmap/README.md). Modelo de amenazas: [docs/security/threat-model.md](../security/threat-model.md).

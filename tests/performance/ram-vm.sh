@@ -9,20 +9,31 @@
 #   frase LUKS y sesión de consola por la serie -> espera labwc y lxqt-panel
 #   -> reposo -> tests/performance/ram-reposo.sh.
 #
-# Uso: tests/performance/ram-vm.sh [--presion] [bios|sb]
+# Con --oom, además, comprueba que un proceso desbocado en nuxai.slice muere
+# y el escritorio sigue vivo (tests/integration/oom-escritorio.sh, #64).
+#
+# Uso: tests/performance/ram-vm.sh [--presion] [--oom] [bios|sb]
 # Variables: NUXAI_CORRIDAS (5), NUXAI_REPOSO (120 s), NUXAI_RAM_MB (4096),
 #   NUXAI_CPUS (2), NUXAI_TIMEOUT (1800 s por espera).
 # Resultado: out/ram-vm/resultado.txt con una línea NUXAI-RAM por corrida, la
 #   mediana y el máximo (NUXAI-RAM-MEDIANA, NUXAI-RAM-MAXIMO) y, con
-#   --presion, las líneas NUXAI-PRESION (sin swap y con zram, por tipo de datos).
+#   --presion, las líneas NUXAI-PRESION (sin swap y con zram, por tipo de datos);
+#   con --oom, la línea NUXAI-OOM.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 presion=0
-if [ "${1:-}" = --presion ]; then presion=1; shift; fi
+oom=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --presion) presion=1; shift ;;
+    --oom) oom=1; shift ;;
+    *) break ;;
+  esac
+done
 modo="${1:-bios}"
 case "$modo" in bios | sb) ;; *)
-  echo "Uso: $0 [--presion] [bios|sb]" >&2
+  echo "Uso: $0 [--presion] [--oom] [bios|sb]" >&2
   exit 2
   ;;
 esac
@@ -84,7 +95,7 @@ qemu-system-x86_64 -machine "$maquina" "${acel[@]}" "${firmware[@]}" "${tpm[@]}"
 qpid=$!
 sleep 2
 
-NUXAI_CONF="$base/instalar.conf" NUXAI_PRESION="$presion" \
+NUXAI_CONF="$base/instalar.conf" NUXAI_PRESION="$presion" NUXAI_OOM="$oom" \
   NUXAI_CORRIDAS="${NUXAI_CORRIDAS:-5}" NUXAI_REPOSO="${NUXAI_REPOSO:-120}" \
   python3 - "$trabajo/serie.sock" "${NUXAI_TIMEOUT:-1800}" "$trabajo/resultado.txt" <<'PY'
 import base64, os, re, socket, statistics, sys, time
@@ -95,6 +106,7 @@ frase, usuario, clave = conf["FRASE_LUKS"], conf["USUARIO"], conf["CLAVE"]
 corridas = int(os.environ["NUXAI_CORRIDAS"])
 reposo = int(os.environ["NUXAI_REPOSO"])
 presion = os.environ["NUXAI_PRESION"] == "1"
+oom = os.environ["NUXAI_OOM"] == "1"
 
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 for _ in range(30):
@@ -191,7 +203,10 @@ sudo("mkdir -p /etc/sddm.conf.d && printf \"[Autologin]\\nUser=" + usuario +
      "\\nSession=lxqt-wayland.desktop\\n\" > /etc/sddm.conf.d/zz-prueba-autologin.conf")
 copiar("tests/performance/ram-reposo.sh", "/tmp/ram-reposo.sh")
 copiar("tests/performance/presion-memoria.py", "/tmp/presion-memoria.py")
-sudo("install -m 0755 /tmp/ram-reposo.sh /tmp/presion-memoria.py /usr/local/sbin/")
+copiar("tests/integration/oom-escritorio.sh", "/tmp/oom-escritorio.sh")
+copiar("integrations/systemd/nuxai.slice", "/tmp/nuxai.slice")
+sudo("install -m 0755 /tmp/ram-reposo.sh /tmp/presion-memoria.py /tmp/oom-escritorio.sh /usr/local/sbin/"
+     " && install -D -m 0644 /tmp/nuxai.slice /usr/local/share/nuxai/nuxai.slice")
 reiniciar()
 
 campos = []
@@ -229,6 +244,20 @@ if presion:
             m = esperar(r"NUXAI-PRESION ([^\r\n]+)", 1200)
             anotar(f"NUXAI-PRESION swap={swap} {m.group(1).strip()}")
             reiniciar()
+
+if oom:
+    # Un proceso desbocado dentro de nuxai.slice (ADR 0018): tiene que morir
+    # él y no el escritorio. Con zram activo, como viene el sistema.
+    arrancar_y_entrar("oom")
+    escritorio_listo("oom")
+    orden("sleep 30")
+    enviar(f"echo '{clave}' | sudo -S -p '' /usr/local/sbin/oom-escritorio.sh /usr/local/share/nuxai/nuxai.slice")
+    m = esperar(r"NUXAI-OOM ([^\r\n]+)", 900)
+    anotar(f"NUXAI-OOM {m.group(1).strip()}")
+    if "resultado=oom-kill" not in m.group(1) or "escritorio=vivo" not in m.group(1):
+        print("FALLO: el proceso del slice no murió por OOM o el escritorio murió", file=sys.stderr)
+        sys.exit(1)
+    reiniciar()
 resultado.close()
 PY
 echo "Resultado en $trabajo/resultado.txt"

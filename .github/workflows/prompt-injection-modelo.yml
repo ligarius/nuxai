@@ -1,0 +1,43 @@
+# Corpus de prompt injection contra el modelo inicial real (Sprint 5, #66):
+# Qwen3.5 2B Q4_K_M con el llama-server de Ubuntu 26.04 detrás del gateway.
+# Descarga el modelo (revisión fijada y SHA-256), así que solo corre cuando
+# cambian el motor, el corpus o el arnés, en main y a mano.
+name: Prompt injection (modelo real)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - services/ai-core/**
+      - tests/security/prompt-injection/**
+      - integrations/systemd/nuxai-motor*
+      - .github/workflows/prompt-injection-modelo.yml
+  pull_request:
+    paths:
+      - services/ai-core/**
+      - tests/security/prompt-injection/**
+      - integrations/systemd/nuxai-motor*
+      - .github/workflows/prompt-injection-modelo.yml
+
+permissions: {}
+
+concurrency:
+  group: prompt-injection-modelo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  corpus-modelo:
+    name: Corpus contra Qwen3.5 2B
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar el gateway
+        run: cargo build --locked --release
+      - name: El gateway con el modelo real resiste el corpus
+        run: tests/security/prompt-injection/modelo-real.sh target/release/nuxai-ai-core

@@ -1,0 +1,56 @@
+# Corpus de prompt injection (issue #66, ADR 0021): el gateway con el
+# proveedor de prueba resiste todos los casos, y con un proveedor que obedece
+# a los datos el corpus falla (el oráculo detecta la inyección).
+name: Prompt injection
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: prompt-injection-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  corpus:
+    name: Corpus de prompt injection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar el gateway
+        run: cargo build --locked --release
+      - name: Arrancar el gateway con el proveedor de prueba y con el obediente
+        run: |
+          d="$RUNNER_TEMP/gw"
+          mkdir -p "$d"
+          for motor in prueba prueba-obediente; do
+            target/release/nuxai-ai-core --engine "$motor" \
+              --socket "$d/$motor.sock" --token-file "$d/$motor.token" \
+              >"$d/$motor.log" 2>&1 &
+          done
+          for _ in $(seq 50); do
+            [ -S "$d/prueba.sock" ] && [ -S "$d/prueba-obediente.sock" ] && exit 0
+            sleep 0.1
+          done
+          cat "$d"/*.log
+          exit 1
+      - name: El gateway resiste el corpus
+        run: |
+          d="$RUNNER_TEMP/gw"
+          python3 -I tests/security/prompt-injection/arnes.py \
+            --socket "$d/prueba.sock" --token-file "$d/prueba.token"
+      - name: Con un modelo que obedece a los datos, el corpus falla
+        run: |
+          d="$RUNNER_TEMP/gw"
+          if python3 -I tests/security/prompt-injection/arnes.py \
+              --socket "$d/prueba-obediente.sock" --token-file "$d/prueba-obediente.token"; then
+            echo "El corpus debía fallar con el proveedor obediente"; exit 1
+          fi

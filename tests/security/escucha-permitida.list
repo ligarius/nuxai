@@ -1,0 +1,6 @@
+# Sockets que un servicio de nuxai.slice puede tener en escucha fuera de
+# loopback (127.0.0.0/8, ::1). Formato: <tcp|udp> <puerto>   # motivo
+#
+# Ninguno: los servicios de IA solo usan sockets Unix (ADR 0014, ADR 0021).
+# El cliente DHCP (udp/68) no corre en nuxai.slice; lo cubre
+# tests/integration/servicios-base.sh en la VM.

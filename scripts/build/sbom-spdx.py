@@ -11,7 +11,13 @@ Es determinista: la fecha sale de SOURCE_DATE_EPOCH y el namespace de la
 lista de paquetes, así que dos ejecuciones sobre la misma raíz dan el mismo
 archivo (ADR 0017, issue #63).
 
-Uso: sbom-spdx.py --raiz RUTA --nombre NOMBRE > nombre.spdx.json
+Con --gateway se añade el AI Gateway (#123), que no es un paquete de dpkg:
+su binario dentro de la raíz con su SHA-256, versión y licencia de Cargo, y
+cada crate de --crates (salida de `cargo tree --prefix none --format {p}`)
+con purl pkg:cargo y la suma SHA-256 de --cargo-lock.
+
+Uso: sbom-spdx.py --raiz RUTA --nombre NOMBRE
+                  [--gateway RUTA_EN_LA_RAIZ --cargo-lock Cargo.lock --crates LISTA] > nombre.spdx.json
 """
 
 import argparse
@@ -22,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.parse
 
 CAMPOS = "${binary:Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${db:Status-Abbrev}\n"
@@ -54,11 +61,88 @@ def purl(nombre, version, arq):
     return f"pkg:deb/ubuntu/{nombre}@{v}?arch={arq}&distro=ubuntu-26.04"
 
 
+def crates(lista_path, lock_path):
+    """(nombre, versión, suma, es_raíz) de cada crate de la lista, sin repetir."""
+    with open(lock_path, "rb") as f:
+        lock = {(p["name"], p["version"]): p for p in tomllib.load(f)["package"]}
+    vistos = {}
+    with open(lista_path, encoding="utf-8") as f:
+        for linea in f:
+            partes = linea.split()
+            if len(partes) < 2 or not partes[1].startswith("v"):
+                continue
+            nombre, version = partes[0], partes[1][1:]
+            entrada = lock.get((nombre, version))
+            if entrada is None:
+                raise SystemExit(f"{nombre} {version} no está en {lock_path}")
+            vistos[(nombre, version)] = (entrada.get("checksum"), "source" not in entrada)
+    return sorted((n, v, suma, raiz) for (n, v), (suma, raiz) in vistos.items())
+
+
+def licencia_workspace(lock_path):
+    with open(os.path.join(os.path.dirname(os.path.abspath(lock_path)), "Cargo.toml"), "rb") as f:
+        return tomllib.load(f).get("workspace", {}).get("package", {}).get("license", "NOASSERTION")
+
+
+def paquetes_gateway(raiz, binario, lock_path, lista_path):
+    """Paquetes SPDX y relaciones del gateway y sus crates."""
+    lista = crates(lista_path, lock_path)
+    raices = [c for c in lista if c[3]]
+    if len(raices) != 1:
+        raise SystemExit(f"se esperaba un crate propio en {lista_path} y hay {len(raices)}")
+    nombre, version, _, _ = raices[0]
+    with open(os.path.join(raiz, binario.lstrip("/")), "rb") as f:
+        suma_binario = hashlib.sha256(f.read()).hexdigest()
+    ident_gw = "SPDXRef-Rust-" + re.sub(r"[^A-Za-z0-9.-]", "-", nombre)
+    gw = {
+        "SPDXID": ident_gw,
+        "name": nombre,
+        "versionInfo": version,
+        "downloadLocation": "https://github.com/ligarius/nuxai",
+        "filesAnalyzed": False,
+        "licenseConcluded": "NOASSERTION",
+        "licenseDeclared": licencia_workspace(lock_path),
+        "copyrightText": "NOASSERTION",
+        "checksums": [{"algorithm": "SHA256", "checksumValue": suma_binario}],
+        "sourceInfo": f"binario {binario} compilado al construir la imagen con el cargo de Ubuntu y Cargo.lock",
+        "primaryPackagePurpose": "APPLICATION",
+    }
+    docs = [gw]
+    relaciones = [{"spdxElementId": "SPDXRef-Sistema", "relationshipType": "CONTAINS", "relatedSpdxElement": ident_gw}]
+    for n, v, suma, es_raiz in lista:
+        if es_raiz:
+            continue
+        ident = "SPDXRef-Crate-" + re.sub(r"[^A-Za-z0-9.-]", "-", f"{n}-{v}")
+        paquete = {
+            "SPDXID": ident,
+            "name": n,
+            "versionInfo": v,
+            "downloadLocation": f"https://crates.io/api/v1/crates/{n}/{v}/download",
+            "filesAnalyzed": False,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "NOASSERTION",
+            "copyrightText": "NOASSERTION",
+            "externalRefs": [
+                {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": f"pkg:cargo/{n}@{v}"}
+            ],
+        }
+        if suma:
+            paquete["checksums"] = [{"algorithm": "SHA256", "checksumValue": suma}]
+        docs.append(paquete)
+        relaciones.append({"spdxElementId": ident_gw, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": ident})
+    return docs, relaciones
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--raiz", required=True, help="raíz del sistema (la que tiene var/lib/dpkg)")
     p.add_argument("--nombre", required=True, help="nombre del documento, por ejemplo nuxai-20261210-amd64")
+    p.add_argument("--gateway", help="ruta del binario del AI Gateway dentro de la raíz")
+    p.add_argument("--cargo-lock", help="Cargo.lock con que se compiló el gateway")
+    p.add_argument("--crates", help="lista de crates del gateway (cargo tree --prefix none --format {p})")
     args = p.parse_args()
+    if args.gateway and not (args.cargo_lock and args.crates):
+        p.error("--gateway necesita --cargo-lock y --crates")
 
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "0"))
     creado = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -108,6 +192,11 @@ def main():
         relaciones.append(
             {"spdxElementId": "SPDXRef-Sistema", "relationshipType": "CONTAINS", "relatedSpdxElement": ident}
         )
+
+    if args.gateway:
+        extra, extra_rel = paquetes_gateway(args.raiz, args.gateway, args.cargo_lock, args.crates)
+        docs_paquetes += extra
+        relaciones += extra_rel
 
     doc = {
         "spdxVersion": "SPDX-2.3",
