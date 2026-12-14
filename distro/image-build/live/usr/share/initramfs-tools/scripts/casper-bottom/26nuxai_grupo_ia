@@ -1,0 +1,31 @@
+#!/bin/sh
+# Nuxai: el usuario de la sesión live entra en el grupo "nuxai", que puede
+# usar el AI Gateway (socket y token, ADR 0021, #123). casper (25adduser)
+# acaba de crear el usuario; el grupo lo creó systemd-sysusers al construir
+# la imagen.
+
+PREREQ="25adduser"
+DESCRIPTION="Nuxai: acceso del usuario live al AI Gateway..."
+
+prereqs()
+{
+	echo "$PREREQ"
+}
+
+case $1 in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# shellcheck source=/dev/null # existe solo dentro del initramfs de casper
+. /scripts/casper-functions
+
+log_begin_msg "$DESCRIPTION"
+
+if chroot /root getent group nuxai >/dev/null; then
+	chroot /root usermod -a -G nuxai "$USERNAME"
+fi
+
+log_end_msg

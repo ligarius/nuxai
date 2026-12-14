@@ -66,10 +66,20 @@ NUXAI_SB=1 scripts/build/test-iso-qemu.sh  # UEFI con Secure Boot y llaves de Mi
 La prueba pasa cuando aparece en la consola serie la línea del servicio `nuxai-marcador-arranque`, por ejemplo:
 
 ```text
-NUXAI-BOOT-OK modo=live firmware=uefi secureboot=on tpm=no raiz=overlay cifrado=no
+NUXAI-BOOT-OK modo=live firmware=uefi secureboot=on tpm=no raiz=overlay cifrado=no zram=2047 ia=sin-modelo motor=parado grupo-ia=si
 ```
 
 El servicio solo corre en máquinas virtuales (`ConditionVirtualization=vm`).
+
+## IA en la imagen
+
+La ISO trae el AI Gateway (`nuxai-ai-core`, [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md)) y el motor llama.cpp bajo demanda ([ADR 0019](../decisions/0019-ciclo-de-vida-del-motor.md)), instalados por `distro/ia/instalar-ia.sh` (#123):
+
+- El gateway se compila al construir la ISO con el `cargo` y `rustc` de Ubuntu 26.04 y `Cargo.lock`.
+- Arrancan solos `nuxai-ai-core.service` y `nuxai-motor.socket`; `llama-server` solo corre mientras hay peticiones.
+- La ISO **no lleva el modelo** (#70). Sin él, `/health` informa `engine_state: "sin-modelo"` y `/v1/chat/completions` responde 503 `model_not_installed`. El modelo va en `/var/lib/nuxai/modelos/` (ruta en `/etc/nuxai/motor.conf`); el comando para ponerlo es #124.
+- Pueden usar el gateway las cuentas del grupo `nuxai`: el usuario live (`nuxai-live`) y el que crea el instalador. Por eso el instalador rechaza nombres que ya existen en el sistema, como `nuxai`.
+- RAM en reposo: solo el gateway (~4 MB de RSS medidos en #110). El motor no ocupa nada hasta la primera petición y se descarga tras `NUXAI_INACTIVIDAD`.
 
 ## Instalar
 

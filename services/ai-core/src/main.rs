@@ -2,10 +2,12 @@
 //!
 //! Uso:
 //!   nuxai-ai-core [--socket RUTA] [--token-file RUTA] [--engine prueba|prueba-obediente]
-//!   nuxai-ai-core --engine llama.cpp --motor-socket RUTA --modelo ID [...]
+//!   nuxai-ai-core --engine llama.cpp --motor-socket RUTA --modelo ID [--modelo-archivo RUTA] [...]
 //!
 //! Con `llama.cpp`, `--motor-socket` es el socket Unix de `llama-server` y
-//! `--modelo` el id con que se expone el modelo a los clientes.
+//! `--modelo` el id con que se expone el modelo a los clientes. Con
+//! `--modelo-archivo`, si el GGUF no existe el gateway responde que el modelo
+//! no está instalado en vez de despertar al motor.
 //!
 //! Sin `--socket` ni `--token-file` usa `$RUNTIME_DIRECTORY` (lo fija systemd
 //! con `RuntimeDirectory=`): `gateway.sock` y `token`.
@@ -30,11 +32,12 @@ struct Options {
     engine: String,
     motor_socket: Option<PathBuf>,
     modelo: Option<String>,
+    modelo_archivo: Option<PathBuf>,
 }
 
 const USAGE: &str = "uso: nuxai-ai-core [--socket RUTA] [--token-file RUTA] \
                      [--engine prueba|prueba-obediente|llama.cpp] \
-                     [--motor-socket RUTA --modelo ID]";
+                     [--motor-socket RUTA --modelo ID [--modelo-archivo RUTA]]";
 
 fn parse_args() -> Result<Options, String> {
     let runtime = std::env::var_os("RUNTIME_DIRECTORY").map(PathBuf::from);
@@ -43,6 +46,7 @@ fn parse_args() -> Result<Options, String> {
     let mut engine = "prueba".to_string();
     let mut motor_socket = None;
     let mut modelo = None;
+    let mut modelo_archivo = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("falta el valor de {arg}"));
@@ -52,6 +56,7 @@ fn parse_args() -> Result<Options, String> {
             "--engine" => engine = value()?,
             "--motor-socket" => motor_socket = Some(PathBuf::from(value()?)),
             "--modelo" => modelo = Some(value()?),
+            "--modelo-archivo" => modelo_archivo = Some(PathBuf::from(value()?)),
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("opción desconocida: {other}")),
         }
@@ -62,6 +67,7 @@ fn parse_args() -> Result<Options, String> {
         engine,
         motor_socket,
         modelo,
+        modelo_archivo,
     })
 }
 
@@ -76,7 +82,11 @@ fn make_engine(opts: &Options) -> Result<Arc<dyn Engine>, String> {
                 .clone()
                 .ok_or("llama.cpp necesita --motor-socket")?;
             let modelo = opts.modelo.clone().ok_or("llama.cpp necesita --modelo")?;
-            Ok(Arc::new(LlamaCppEngine::new(socket, modelo)))
+            let mut engine = LlamaCppEngine::new(socket, modelo);
+            if let Some(archivo) = opts.modelo_archivo.clone() {
+                engine = engine.with_model_file(archivo);
+            }
+            Ok(Arc::new(engine))
         }
         other => Err(format!(
             "motor desconocido: {other} (en esta versión: prueba, llama.cpp)"

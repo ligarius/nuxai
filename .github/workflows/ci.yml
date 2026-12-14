@@ -231,3 +231,5 @@ jobs:
           persist-credentials: false
       - name: Slice, límite de RAM, sin root y sin red
         run: tests/unit/unidades-systemd.sh
+      - name: Gateway y motor instalados en la imagen (#123)
+        run: tests/unit/ia-imagen.sh

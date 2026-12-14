@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use nuxai_ai_core::engine::Engine;
+use nuxai_ai_core::engines::llamacpp::LlamaCppEngine;
 use nuxai_ai_core::engines::prueba::{Obedience, PruebaEngine};
 use nuxai_ai_core::server::{AppState, router};
 use serde_json::{Value, json};
@@ -19,15 +21,16 @@ struct Gateway {
 }
 
 async fn start(obedience: Obedience) -> Result<Gateway, Box<dyn std::error::Error>> {
+    start_with(Arc::new(PruebaEngine::new(obedience))).await
+}
+
+async fn start_with(engine: Arc<dyn Engine>) -> Result<Gateway, Box<dyn std::error::Error>> {
     let dir =
         std::env::temp_dir().join(format!("nuxai-gw-{}-{}", std::process::id(), rand_suffix()));
     std::fs::create_dir_all(&dir)?;
     let socket = dir.join("gateway.sock");
     let listener = UnixListener::bind(&socket)?;
-    let app = router(AppState::new(
-        Arc::new(PruebaEngine::new(obedience)),
-        TOKEN.into(),
-    ));
+    let app = router(AppState::new(engine, TOKEN.into()));
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
@@ -255,5 +258,34 @@ async fn bad_requests() -> TestResult {
     .await?;
     assert_eq!(status, 400);
     assert!(body.contains("invalid_json"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn without_the_model_file_the_api_says_it_is_not_installed() -> TestResult {
+    let dir = std::env::temp_dir().join(format!("nuxai-sin-modelo-{}", rand_suffix()));
+    let engine = LlamaCppEngine::new(dir.join("motor.sock"), "qwen")
+        .with_model_file(dir.join("no-existe.gguf"));
+    let gw = start_with(Arc::new(engine)).await?;
+
+    let (status, _, body) = request(&gw, "GET", "/health", None, None).await?;
+    assert_eq!(status, 200);
+    let health: Value = serde_json::from_str(&body)?;
+    assert_eq!(health["engine_state"], "sin-modelo");
+
+    for stream in [false, true] {
+        let (status, _, body) = request(
+            &gw,
+            "POST",
+            "/v1/chat/completions",
+            Some(TOKEN),
+            Some(json!({"model": "qwen", "stream": stream,
+                        "messages": [{"role": "user", "content": "hola"}]})),
+        )
+        .await?;
+        assert_eq!(status, 503, "stream={stream}: {body}");
+        let err: Value = serde_json::from_str(&body)?;
+        assert_eq!(err["error"]["code"], "model_not_installed");
+    }
     Ok(())
 }

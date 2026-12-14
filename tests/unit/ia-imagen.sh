@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# El gateway y el motor de IA se instalan en la imagen como espera la distro
+# (#123): binario, unidades, sysusers, configuración, carpeta de modelos y
+# unidades habilitadas (gateway y socket del motor; el motor no arranca solo).
+# El drop-in de la imagen no debilita la unidad del gateway.
+# No necesita root: instala sobre una carpeta temporal con un binario falso.
+# Uso: tests/unit/ia-imagen.sh
+set -euo pipefail
+
+raiz_repo="$(cd "$(dirname "$0")/../.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fallos=0
+falla() { echo "[ia-imagen] FALLA: $*"; fallos=$((fallos + 1)); }
+
+printf '#!/bin/sh\nexit 0\n' >"$tmp/nuxai-ai-core"
+chmod 0755 "$tmp/nuxai-ai-core"
+raiz="$tmp/raiz"
+mkdir -p "$raiz"
+"$raiz_repo/distro/ia/instalar-ia.sh" "$raiz" "$tmp/nuxai-ai-core" >/dev/null
+
+modo() { stat -c %a "$1" 2>/dev/null || echo falta; }
+esperar() { # $1 ruta, $2 modo
+  [ "$(modo "$raiz$1")" = "$2" ] || falla "$1: modo $(modo "$raiz$1"), se esperaba $2"
+}
+esperar /usr/libexec/nuxai/nuxai-ai-core 755
+esperar /usr/lib/sysusers.d/nuxai.conf 644
+for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
+  esperar "/usr/lib/systemd/system/$u" 644
+done
+dropin=/usr/lib/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf
+esperar "$dropin" 644
+esperar /etc/nuxai/motor.conf 644
+esperar /var/lib/nuxai/modelos 755
+
+# Habilitadas: el gateway y el socket del motor. El motor y su puente, no.
+for h in multi-user.target.wants/nuxai-ai-core.service sockets.target.wants/nuxai-motor.socket; do
+  [ -L "$raiz/etc/systemd/system/$h" ] || falla "no está habilitada: $h"
+done
+if find "$raiz/etc/systemd/system" -name 'nuxai-motor.service' -o -name 'nuxai-motor-proxy.service' | grep -q .; then
+  falla "el motor o su puente quedaron habilitados: deben arrancar solo con una petición"
+fi
+
+# El drop-in solo cambia cómo arranca el gateway.
+d="$raiz$dropin"
+if [ -f "$d" ]; then
+  grep -q -- '--engine llama.cpp' "$d" || falla "el drop-in no usa el motor llama.cpp"
+  grep -q -- '--motor-socket /run/nuxai/motor.sock' "$d" || falla "el drop-in no usa el socket del motor"
+  # shellcheck disable=SC2016 # se busca el texto literal, que expande systemd
+  grep -q -- '--modelo-archivo ${NUXAI_MODELO}' "$d" || falla "el drop-in no pasa el archivo del modelo"
+  grep -q '^EnvironmentFile=/etc/nuxai/motor.conf' "$d" || falla "el drop-in no lee /etc/nuxai/motor.conf"
+  for directiva in User Group Slice IPAddressDeny IPAddressAllow RestrictAddressFamilies MemoryMax \
+    NoNewPrivileges CapabilityBoundingSet AmbientCapabilities ProtectSystem PrivateNetwork; do
+    if grep -q "^$directiva=" "$d"; then falla "el drop-in cambia $directiva="; fi
+  done
+fi
+
+if [ "$fallos" -gt 0 ]; then exit 1; fi
+echo "[ia-imagen] OK: gateway y motor instalados y habilitados como en la distro"
