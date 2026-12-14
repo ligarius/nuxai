@@ -22,7 +22,7 @@ Un servicio mínimo, `nuxai-modelo`, instala **solo el modelo inicial fijado**, 
 
 1. **Quién lo pide.** El comando `nuxai-modelo` lo puede usar cualquier cuenta del grupo `nuxai` (las mismas que pueden usar el gateway, [ADR 0021](0021-arquitectura-del-ai-gateway.md)), sin `sudo`. Habla con el servicio por un socket Unix `/run/nuxai/modelo.sock` (0660, grupo `nuxai`) activado por systemd: no hay proceso residente.
 2. **Quién escribe.** El trabajo lo hace `nuxai-modelo@.service`, una instancia por conexión, con usuario propio `nuxai-modelos` (sysusers), en `nuxai.slice`, sin root, `ProtectSystem=strict` y solo `/var/lib/nuxai/modelos` escribible. El motor y el gateway solo leen esa carpeta.
-3. **Qué instala.** Un único modelo fijado en `/usr/lib/nuxai/modelo-inicial.conf` (repositorio, revisión, archivo, SHA-256, tamaño y licencia). No acepta otro modelo ni otra revisión: el catálogo es del Sprint 7.
+3. **Qué instala.** Un único modelo fijado en `/usr/lib/nuxai/modelo-inicial.conf` (repositorio, revisión, archivo, SHA-256, tope de tamaño y licencia). No acepta otro modelo ni otra revisión: el catálogo es del Sprint 7.
 4. **Dos formas de traerlo:**
    - `nuxai-modelo instalar`: descarga por HTTPS de `https://huggingface.co/<repo>/resolve/<revisión>/<archivo>`.
    - `nuxai-modelo instalar --desde ARCHIVO`: sin red. El comando lee el archivo con los permisos de la persona y lo envía por el socket; el servicio no lee carpetas personales.
@@ -31,7 +31,7 @@ Un servicio mínimo, `nuxai-modelo`, instala **solo el modelo inicial fijado**, 
    - La instancia tiene `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6` y no lleva `IPAddressDeny=any`, porque los servidores de Hugging Face no tienen IP fija.
    - El programa solo conecta por HTTPS a `huggingface.co` y sigue redirecciones únicamente a sus CDN (`cdn-lfs.huggingface.co`, `cdn-lfs.hf.co`, `cas-bridge.xethub.hf.co`); cualquier otro destino corta la descarga. La integridad no depende de los hosts: la da la suma.
    - Con `--desde` no hay conexiones de red.
-   - `tests/security/egreso-permitido.list` registra la excepción para la unidad `nuxai-modelo@.service`. La prueba de egreso sigue exigiendo cero paquetes de todo lo demás del slice, y cero de `nuxai-modelo` cuando no se pidió una descarga.
+   - `tests/security/egreso-por-nombre.list` registra la excepción para la unidad `nuxai-modelo@.service` con sus hosts (`egreso-permitido.list` va por IP y no sirve aquí). La prueba de egreso sigue exigiendo cero paquetes de todo lo demás del slice, y cero de `nuxai-modelo` cuando no se pidió una descarga.
    - Cuando exista el modo offline estricto (Sprint 11), también corta esta descarga.
 7. **Herramientas.** Python 3 de la imagen con la biblioteca estándar (`urllib`, `hashlib`, `ssl` con las CA del sistema). Ninguna dependencia nueva.
 
