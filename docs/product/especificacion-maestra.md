@@ -1,10 +1,13 @@
 # Nuxai: especificación maestra del sistema operativo AI-Native
 
-Fecha de la versión 1.0: 2026-12-10
+Versión 1.0: 2026-12-10 · Versión 1.1: 2026-12-15
 
-**Versión:** 1.0 · **Estado:** diseño y definición técnica · **Base:** Ubuntu LTS + LXQt + labwc + Wayland · **IA:** híbrida, local-first y cloud · **Modelo comercial:** Community + Pro + Enterprise
+**Versión:** 1.1 · **Estado:** en desarrollo (pre-alfa) · **Base:** Ubuntu LTS + LXQt + labwc + Wayland · **IA:** híbrida, local-first y cloud · **Modelo comercial:** Community + Pro + Enterprise
 
 Nuxai es una distribución Linux AI-Native, basada en Ubuntu, con un escritorio ligero LXQt sobre Wayland y labwc, una interfaz de escritorio propia y un ecosistema de IA híbrido que combina modelos locales, proveedores cloud y agentes que ejecutan tareas bajo permisos controlados. Este documento es la referencia del proyecto; los cambios se registran como ADR (registro de decisiones técnicas) en el repositorio.
+
+> [!IMPORTANT]
+> Este archivo es la especificación maestra de Nuxai. Vive en el repositorio y se cambia por PR; el documento de claude.ai del que salió la versión 1.0 queda como espejo y no manda. Las decisiones de arquitectura se toman con un ADR en [`docs/decisions/`](../decisions/): si un ADR aceptado y este archivo no coinciden, manda el ADR y se corrige este archivo. Lo que cambió desde la 1.0 está en la [última sección](#cambios-de-la-versión-11).
 
 **Principio rector: la inteligencia artificial es una capacidad del sistema operativo, no una aplicación aislada.**
 
@@ -40,15 +43,15 @@ Principios de diseño:
 
 | Componente | Tecnología |
 |---|---|
-| Distribución base | Ubuntu LTS (propuesta: 26.04) |
+| Distribución base | Ubuntu 26.04 LTS ([ADR 0006](../decisions/0006-version-ubuntu.md), propuesto; la ISO ya se construye sobre 26.04) |
 | Arquitectura inicial | x86-64 |
 | Kernel e inicio | Kernel de Ubuntu, systemd |
 | Paquetes | APT + repositorio propio firmado |
 | Sesión gráfica | Wayland |
 | Escritorio | LXQt (panel, archivos, configuración, notificaciones, sesión) |
 | Compositor | labwc (ventanas, composición, espacios de trabajo, entrada) |
-| Sistema de archivos | ext4 inicialmente (Btrfs en evaluación para snapshots) |
-| Recuperación | Snapshots y rollback validado |
+| Sistema de archivos | btrfs sobre LUKS2 con subvolúmenes `@`, `@home`, `@snapshots` y `@var_log` ([ADR 0007](../decisions/0007-construccion-iso.md)) |
+| Recuperación | Snapshots con snapper antes y después de cada operación de APT y vuelta atrás probada ([ADR 0007](../decisions/0007-construccion-iso.md)) |
 
 LXQt no es un compositor y labwc no reemplaza a LXQt: son complementarios, y su integración debe probarse en capturas y compartición de pantalla, portales de escritorio, atajos globales, bloqueo de sesión, monitores, escalado HiDPI, portapapeles y suspensión.
 
@@ -63,24 +66,23 @@ El sistema se divide en seis capas. El desarrollo propio se concentra en las cap
 | 1. Sistema operativo | Ubuntu, kernel, systemd, drivers, APT, Wayland, LXQt, labwc |
 | 2. AI Desktop Shell | Asistente, búsqueda, launcher, agentes, notificaciones, configuración de IA |
 | 3. AI Core | Comunicación con modelos, proveedores, streaming, contexto, herramientas, enrutamiento, sesiones |
-| 4. AI Runtime | llama.cpp (por defecto), Ollama, vLLM y LocalAI a elección, modelos locales, proveedores cloud, detección de hardware, recursos |
+| 4. AI Runtime | llama.cpp, único motor local de la beta ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)); Ollama, vLLM y LocalAI opcionales desde la fase 6 ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)); modelos locales, proveedores cloud, detección de hardware, recursos |
 | 5. Agent Runtime | Agentes, herramientas, MCP, sandbox, permisos, auditoría, ejecución de tareas |
 | 6. Datos y memoria | Historial, memoria del usuario, índice documental, embeddings, configuración, registro de actividades |
 
 ## 4. Arquitectura de inteligencia artificial
 
-Todas las apps y agentes hablan con un **AI Gateway** propio, compatible con la API de OpenAI, para que cambiar de proveedor no obligue a modificar cada aplicación.
+Todas las apps y agentes hablan con un **AI Gateway** propio, compatible con la API de OpenAI, para que cambiar de proveedor no obligue a modificar cada aplicación. El gateway escucha solo en un socket Unix con token local y hace streaming con Server-Sent Events ([ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md)).
 
 | Componente | Responsabilidad |
 |---|---|
 | AI Gateway | Recibir solicitudes, elegir proveedor y modelo, streaming, herramientas, errores, consumo y límites, respuestas unificadas |
 | AI Router | Decidir dónde se procesa (local, cloud, modelo especializado) según privacidad, hardware, calidad, latencia, costo, disponibilidad y preferencias |
-| Motores locales: los cuatro (llama.cpp por defecto; Ollama, vLLM y LocalAI opcionales) y todo actualizable (ADR 0009) | Descargar, instalar, eliminar y ejecutar modelos locales |
-| Runtime alternativo: llama.cpp | Más control de la inferencia y del consumo de recursos (equipos sin GPU) |
+| Motores locales: llama.cpp en la beta ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)); Ollama, vLLM y LocalAI opcionales desde la fase 6, y todo actualizable ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)) | Descargar, instalar, eliminar y ejecutar modelos locales |
 | Proveedores cloud | OpenAI, Anthropic, Google Gemini y otros compatibles, con BYOK (el usuario pone sus propias claves) |
 | AI Model Manager | Buscar, descargar, actualizar y eliminar modelos; ver tamaño, RAM, VRAM y compatibilidad; avisar si un modelo excede los recursos |
 
-Regla principal del router: **ninguna solicitud con datos locales o privados se envía a la nube sin autorización.** El usuario elige el motor local: llama.cpp viene por defecto y Ollama, vLLM (recomendado con GPU potente) y LocalAI se instalan desde el Hub. Todo se actualiza con nuxai update, que verifica firmas y sumas y permite volver atrás (ADR 0009).
+Regla principal del router: **ninguna solicitud con datos locales o privados se envía a la nube sin autorización.** La beta lleva un solo motor local, llama.cpp ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)). Desde la fase 6 el usuario elige: Ollama, vLLM (recomendado con GPU potente) y LocalAI se instalan desde el Hub. Todo se actualiza con `nuxai update`, que verifica firmas y sumas y permite volver atrás ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)). El modelo inicial es Qwen3.5 2B Q4_K_M, instalado a pedido y verificado por SHA-256 ([ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md)).
 
 ## 5. Hardware y compatibilidad
 
@@ -88,15 +90,15 @@ La primera versión apunta a x86-64. Un servicio de detección (`ai-hardware`) i
 
 | Perfil | Equipo | Uso de IA |
 |---|---|---|
-| AI Basic | Solo CPU y RAM (desde 8 GB) | Modelos pequeños cuantizados con llama.cpp (por defecto) u Ollama; cloud cuando haga falta |
-| AI Pro | GPU dedicada | Modelos locales de mayor capacidad |
-| AI Workstation | GPU de alta capacidad o varias GPU | Modelos locales avanzados |
+| AI Basic | Solo CPU y RAM: desde 8 GB en la versión 1.0; el [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md) (propuesto) baja el caso base a 4 GB | Modelos pequeños cuantizados con llama.cpp; cloud cuando haga falta |
+| AI Pro | GPU dedicada | Modelos locales de mayor capacidad con llama.cpp y backend Vulkan ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md)) |
+| AI Workstation | GPU de alta capacidad o varias GPU | Modelos locales avanzados con llama.cpp y backend Vulkan; vLLM desde la fase 6 |
 
 | Fabricante | Estrategia inicial |
 |---|---|
-| NVIDIA | Drivers compatibles y CUDA |
-| AMD | Vulkan; ROCm cuando el hardware sea compatible |
-| Intel | CPU, Vulkan y OpenVINO |
+| NVIDIA | Vulkan con NVK (Mesa) en la beta; driver propietario con módulos firmados por Canonical en el Sprint 21; CUDA sin paquete en Ubuntu ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)) |
+| AMD | Vulkan (RADV) en la beta; HIP/ROCm en el Sprint 21 ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)) |
+| Intel | CPU y Vulkan (ANV) en la beta; OpenVINO sin decidir ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md)) |
 | NPU | Detección y soporte progresivo; no se promete compatibilidad universal en la v1 |
 
 ## 6. AI Agent Runtime
@@ -144,7 +146,7 @@ Ideas ya acordadas que no entran en el MVP pero guían el diseño:
 |---|---|---|
 | CLIs de IA | Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode, Aider y Qwen Code listas para usar; las propietarias se instalan desde su fuente oficial | P1 |
 | Agentes especializados | Developer, Security, Office, Research, Data, Automation y Personal, combinables en equipos | P1 |
-| Voz | Dictado, transcripción y respuestas por voz | P1 |
+| Voz avanzada | Dictado, lectura en voz alta y OCR mínimos y locales entran en la beta (Sprint 10, [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)); voz avanzada (conversación, voces) después | P1 |
 | Hub de herramientas | Las 100 herramientas de IA más populares de GitHub, instalables en sandbox con recetas revisadas por la comunidad | P1 |
 | Más proveedores y herramientas MCP | Mistral, DeepSeek, OpenRouter y otros | P1 |
 | Visión y generación de imágenes | Análisis de fotos y capturas; generación local en equipos con GPU | Fuera del MVP |
@@ -163,7 +165,7 @@ La arquitectura es modular, pero el MVP arranca con **tres procesos** (`ai-core`
 | ai-hardware | Detección de recursos |
 | ai-policy | Políticas y permisos |
 
-Lenguajes: Rust para servicios de sistema, Python para integración con el ecosistema de IA, TypeScript y React para la interfaz, Tauri para la app de escritorio, Qt 6/QML para componentes nativos. Comunicación: sockets Unix entre servicios, HTTP para interfaces internas, WebSocket para streaming y eventos, D-Bus para el escritorio y systemd para administrar servicios.
+Lenguajes: Rust para servicios de sistema, Python para integración con el ecosistema de IA, TypeScript y React para la interfaz, Tauri para la app de escritorio, Qt 6/QML para componentes nativos. Comunicación: sockets Unix entre servicios, HTTP para interfaces internas, Server-Sent Events para el streaming ([ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md); los eventos del sistema se deciden con su propio ADR en el Sprint 11), D-Bus para el escritorio y systemd para administrar servicios.
 
 ## 11. Seguridad y privacidad
 
@@ -222,8 +224,8 @@ Como el MVP no es inmutable, se compensa con AppArmor estricto, snapshots antes 
 
 El MVP usa una arquitectura tradicional y sencilla: **APT con un repositorio propio firmado** para los paquetes de la distro (AI Desktop, AI Core, Agent Runtime, integración, branding y configuración). Ubuntu con APT y snapshots no es un sistema inmutable; la actualización por imágenes se evaluará después.
 
-- **Construcción de la ISO:** proceso automatizado que instala Ubuntu base, LXQt y labwc, añade componentes propios, servicios y branding, genera la ISO y ejecuta pruebas. Herramienta por decidir: mkosi (reproducible, ya preparado para imágenes protegidas a futuro) o las herramientas de Ubuntu (livecd-rootfs) que usa Lubuntu.
-- **Recuperación:** Btrfs con snapshots, otra herramienta de snapshots compatible, o un entorno de rescate. Se probará con actualizaciones fallidas y restauración del sistema.
+- **Construcción de la ISO:** script propio con mmdebstrap, casper y xorriso en un contenedor `ubuntu:26.04`, desde una instantánea fija del archivo, con arranque BIOS y UEFI + Secure Boot; instalador Calamares con la configuración de Lubuntu como base ([ADR 0007](../decisions/0007-construccion-iso.md)).
+- **Recuperación:** btrfs con snapper y `nuxai-rollback`, probado con una actualización rota en QEMU ([ADR 0007](../decisions/0007-construccion-iso.md)).
 
 ## 13. Alcance del MVP
 
@@ -231,50 +233,27 @@ El MVP demuestra que la IA funciona como parte real del sistema operativo; no se
 
 | Bloque P0 (obligatorio) | Incluye |
 |---|---|
-| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware, actualizaciones, recuperación validada |
+| A. Sistema operativo | ISO instalable, Ubuntu LTS, LXQt, labwc, Wayland, branding, configuración inicial, detección básica de hardware y de GPU, actualizaciones de sistema, motor y modelos con `nuxai update`, recuperación validada (rollback probado antes de la ISO) |
 | B. Asistente | Chat con streaming, historial, modelo local, proveedor cloud, selector de proveedor y modelo, atajo de teclado |
-| C. Model Manager | Elegir motor (llama.cpp por defecto; Ollama, vLLM o LocalAI desde el Hub), descargar, actualizar y eliminar modelos, detectar RAM y GPU, ver recursos, elegir modelo |
-| D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar, mostrar fuentes |
-| E. System Agent | Consultar hardware y procesos, diagnóstico básico, comandos permitidos, autorización, registro |
+| C. Model Manager | Un motor local: llama.cpp con backend según hardware ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)); descargar con suma verificada, actualizar y eliminar modelos en una caché única compartida entre apps, ver licencia y espacio de cada modelo ([ADR 0013](../decisions/0013-cache-unica-de-modelos.md)), detectar RAM y GPU, elegir modelo |
+| D. Documentos | Elegir carpetas, indexar PDF y TXT, consultar, resumir, buscar archivos sobre el mismo índice (AI Search), mostrar fuentes |
+| E. System Agent | Consultar hardware y procesos y diagnóstico básico, con herramientas de solo lectura, autorización y registro ([ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)); las acciones llegan en la fase 6 |
+| F. IA implícita | Dictado (STT), lectura en voz alta (TTS) y OCR locales por el gateway, sin red, con permiso de micrófono y desactivables |
+| G. Privacidad de red | Modo offline estricto y aviso de uso de la nube ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 
-**P1 (después del MVP):** voz (dictado, transcripción, respuestas), más formatos, más proveedores y herramientas MCP, automatizaciones, agentes especializados, integraciones con apps, CLIs de IA y Hub de herramientas.
+**P1 (después del MVP, fase 6):** motores Ollama, vLLM y LocalAI; Hub de herramientas con catálogo firmado y CLIs de IA; canales `stable`/`testing` de `nuxai update`; voz avanzada; NPU, HIP/ROCm, driver NVIDIA propietario y más GPUs; System Agent con acciones y agentes con escritura y ejecución; más formatos y proveedores; automatizaciones y agentes especializados. Las herramientas MCP autorizadas de solo lectura entran en la beta (Sprint 15).
 
 **Fuera del MVP:** generación de imágenes y video, marketplace de agentes, sincronización multidispositivo, cuenta de usuario propia, administración empresarial avanzada, ARM64 y agentes autónomos de larga duración.
 
 ## 14. Estructura del repositorio
 
-Propuesta inicial; no todos los módulos se desarrollan a la vez. Nombre provisional: `ai-native-os` (alternativa: `nuxai`).
+El repositorio es [`nuxai`](https://github.com/ligarius/nuxai); su estructura de carpetas está descrita en el [README](../../README.md) y en la [arquitectura](../architecture/overview.md). No todos los módulos se desarrollan a la vez.
 
 ## 15. Roadmap de desarrollo
 
 El desarrollo se organiza en **20 sprints de dos semanas (40 semanas, unos 10 meses) hasta una beta pública**, y luego 11 sprints de producto comercial. Es una estimación de planificación, no un compromiso de fecha: depende de la dedicación, la integración y las pruebas de hardware. El seguimiento vive en los [hitos de GitHub](https://github.com/ligarius/nuxai/milestones).
 
-| Sprint | Semanas | Fase | Objetivo | Criterio de aceptación |
-|---|---|---|---|---|
-| 0 | 1–2 | 0. Plataforma Linux | Definición y preparación: repositorio, ADR, estándares, CI, QEMU/KVM, versión de Ubuntu | Cualquier desarrollador clona el repositorio y reproduce el entorno siguiendo la documentación |
-| 1 | 3–4 | 0. Plataforma Linux | Base Ubuntu: Ubuntu mínimo, APT, LXQt, labwc, Wayland, gestor de sesión | Iniciar sesión en un entorno Wayland estable en una VM |
-| 2 | 5–6 | 0. Plataforma Linux | Escritorio y hardware: panel, archivos, atajos, bloqueo, capturas, portales, audio, monitores, suspensión | Usar el escritorio en una sesión prolongada sin fallas críticas |
-| 3 | 7–8 | 0. Plataforma Linux | ISO e instalación: herramienta de imagen, ISO live, instalador, particionado, primer arranque | Instalar desde la ISO en una VM limpia sin intervención manual |
-| 4 | 9–10 | 1. AI Core | AI Gateway: API local tipo OpenAI, streaming, sesiones, errores, autenticación local | Respuesta en streaming desde la API local con un proveedor de prueba |
-| 5 | 11–12 | 1. AI Core | Motores locales (llama.cpp por defecto y Ollama): modelos, inferencia, cancelación, memoria | Conversar con un modelo local sin Internet |
-| 6 | 13–14 | 1. AI Core | Proveedores cloud y AI Router: dos proveedores, BYOK, privacidad, consumo, fallback | Cambiar entre local y cloud sin modificar el cliente |
-| 7 | 15–16 | 1. AI Core | Model Manager y `ai-hardware`: CPU, RAM, GPU, VRAM, NPU, recomendaciones | Mostrar qué modelos son compatibles con el hardware |
-| 8 | 17–18 | 2. AI Desktop Shell | Arquitectura de AI Desktop: Tauri, React, TypeScript, comunicación con AI Core | Abrir AI Desktop desde LXQt y conectarse al AI Core |
-| 9 | 19–20 | 2. AI Desktop Shell | AI Assistant: chat, streaming, historial, selectores, indicador local/cloud | Conversar con modelos locales y cloud desde la interfaz |
-| 10 | 21–22 | 2. AI Desktop Shell | AI Launcher y AI Search con atajo global | Abrir apps y encontrar archivos desde una búsqueda unificada |
-| 11 | 23–24 | 2. AI Desktop Shell | Integración del shell: configuración de IA, panel de estado, notificaciones | Acceder a las funciones de IA al iniciar el sistema |
-| 12 | 25–26 | 3. Agentes | Agent Runtime: `ai-agentd`, Agent Manager, Tool Registry, estados, cancelación | Ejecutar una tarea con herramientas registradas y resultado verificable |
-| 13 | 27–28 | 3. Agentes | MCP e integraciones: conector, descubrimiento, herramientas internas | Conectar un servidor MCP autorizado y usar una herramienta |
-| 14 | 29–30 | 3. Agentes | Seguridad, permisos y sandbox: Permission Manager, Policy Engine, auditoría, prompt injection | El agente no puede salir de sus permisos y todo queda registrado |
-| 15 | 31–32 | 3. Agentes | System Agent: diagnóstico, procesos, servicios, red, comandos permitidos | Consultar el equipo y ejecutar acciones permitidas en lenguaje natural |
-| 16 | 33–34 | 4. Memoria | AI Memory: historial, contexto, preferencias, edición, retención | El usuario consulta, modifica y borra su memoria |
-| 17 | 35–36 | 4. Memoria | AI Indexer y RAG: PDF, TXT, Markdown, FTS5, embeddings, referencias | Respuestas sobre documentos locales con referencias verificables |
-| 18 | 37–38 | 5. Lanzamiento | Integración general y experiencia final | Todo lo P0 funciona junto en una instalación limpia |
-| 19 | 39–40 | 5. Lanzamiento | ISO candidata, APT firmado, actualización, recuperación, pruebas de seguridad, beta | Un usuario externo instala, usa y actualiza siguiendo la documentación |
-
-**Hitos de control:** H1 primera ISO instalable (S3) · H2 IA local (S5) · H3 IA local + cloud (S6) · H4 detección de hardware (S7) · H5 primer asistente gráfico (S9) · H6 escritorio AI integrado (S11) · H7 agentes con MCP (S13) · H8 seguridad y permisos (S14) · H9 System Agent (S15) · H10 RAG documental (S17) · H11 beta pública (S19).
-
-**Fase 6, producto comercial (orientativa):** S20 estabilización · S21 hardware NVIDIA, AMD e Intel · S22 voz · S23 agentes avanzados · S24 integraciones · S25 canal estable y rollback · S26 UX, onboarding y accesibilidad · S27 Community · S28 Pro · S29 Enterprise · S30 lanzamiento comercial. No se adelantan funciones comerciales antes de resolver estabilidad, seguridad y mantenimiento.
+El plan de 20 sprints de la versión 1.0 se revisó el 2026-12-10 ([ADR 0012](../decisions/0012-alcance-de-la-beta.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)): un solo motor en la beta, capa de cómputo en la fase 0, IA implícita en el Sprint 10 y memoria e índice antes que los agentes. **El roadmap vigente, con sus criterios de aceptación, hitos de control y la tabla de lo que se movió, está en [`docs/roadmap/README.md`](../roadmap/README.md).** Esta especificación no repite la tabla para que no haya dos versiones.
 
 Cada sprint tiene cinco elementos obligatorios: especificación, diseño técnico, implementación en tareas pequeñas con Claude Code, validación y cierre. Un sprint termina cuando se cumplen sus criterios de aceptación, no cuando Claude Code genera el código. Las tareas detalladas de cada sprint se crean en GitHub al empezarlo, no todas por adelantado.
 
@@ -282,27 +261,7 @@ Reglas de control: no avanzar con errores críticos pendientes; no añadir depen
 
 ### Seguridad a lo largo del roadmap
 
-El Sprint 14 concentra permisos y sandbox de agentes, pero la seguridad no espera hasta ahí (ADR 0005). Cada fase cierra con su puerta de seguridad:
-
-| Fase (sprints) | Puerta de seguridad |
-|---|---|
-| 0. Plataforma (S0–S3) | Modelo de amenazas publicado; CI con análisis estático, dependencias y secretos; ramas protegidas y 2FA; Secure Boot y cifrado de disco en la ISO |
-| 1. AI Core (S4–S7) | Gateway sin puertos de red, con autenticación local y fuzzing de su API; claves cifradas en el llavero; reglas de privacidad del router probadas |
-| 2. AI Desktop (S8–S11) | App Tauri con política de contenido estricta y sin acceso directo al sistema; aviso visible de uso de la nube |
-| 3. Agentes (S12–S15) | En S12 y S13 los agentes solo usan herramientas de lectura en entorno de prueba; escritura y ejecución se habilitan recién con el sandbox y los permisos de S14; pruebas de prompt injection en el CI |
-| 4. Memoria (S16–S17) | Fuzzing de los parsers; memoria cifrada; nada se indexa sin permiso |
-| 5. Lanzamiento (S18–S19) | Perfiles AppArmor de todos los servicios; APT firmado con llave en hardware; auditoría de seguridad externa |
-
-### Puntos donde el roadmap choca con decisiones previas
-
-| Tema | Roadmap de 20 sprints | Decisión previa | Propuesta |
-|---|---|---|---|
-| Plazo de la beta | 40 semanas | 16 semanas en la especificación | Se adopta 40 semanas; es más realista |
-| Seguridad | Permisos y sandbox en S14 | Seguridad desde el inicio (ADR 0005) | Se mantiene S14 y se añaden puertas por fase; agentes sin escritura ni ejecución antes de S14 |
-| Recuperación y snapshots | Se valida en S19 | Recuperación validada en el MVP | Decidir el sistema de archivos y los snapshots en S3, porque afectan el particionado de la ISO |
-| Interfaz | Tauri + React | Escritorio liviano | Tauri usa el navegador del sistema y pesa mucho menos que Electron; se fija un presupuesto de RAM en S8 y Qt/QML como alternativa si no se cumple |
-| Nombre del repositorio | `ai-native-os` | Ya creado como `nuxai` | Se mantiene `nuxai` |
-| Funcionar sin GPU | Detección en S7 | Requisito de Liga | El criterio de S5 y S7 incluye un equipo sin GPU con 8 GB de RAM |
+La seguridad no espera al sprint de permisos y sandbox ([ADR 0005](../decisions/0005-seguridad-primero.md)). Cada fase cierra con su puerta de seguridad, listada en el [roadmap](../roadmap/README.md); los agentes no tienen herramientas de escritura ni de ejecución en la beta ([ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md)).
 
 ## 16. Modelo comercial y comunidad
 
@@ -328,7 +287,7 @@ Sin workstation ni GPU permanente en la primera etapa. Claude Code es la única 
 | Contenedores | Podman o Docker |
 | Interfaz | React + TypeScript, Tauri, Figma, Playwright |
 | Backend | Rust (sistema) y Python (IA) |
-| Modelos | llama.cpp (por defecto), Ollama, vLLM y LocalAI |
+| Modelos | llama.cpp en la beta; Ollama, vLLM y LocalAI en la fase 6 |
 
 Cada tarea para Claude Code es pequeña e incluye: objetivo, alcance, archivos afectados, requisitos técnicos, criterios de aceptación, pruebas y resultado esperado.
 
@@ -356,23 +315,23 @@ La idea de un Linux preparado para agentes ya se explora: [Fedora Hummingbird](h
 
 No se consideran cerradas; cada una se resuelve con un ADR.
 
-| # | Decisión | Propuesta actual |
+| # | Decisión | Estado |
 |---|---|---|
-| 1 | Nombre comercial | Nuxai (provisional) |
-| 2 | Identidad visual y branding | Por definir |
-| 3 | Versión exacta de Ubuntu LTS | 26.04 LTS |
-| 4 | Sistema de archivos | ext4 o Btrfs (si se usan snapshots Btrfs) |
-| 5 | Método de construcción de la ISO | mkosi o livecd-rootfs de Ubuntu |
-| 6 | Instalador | Calamares (el que usa Lubuntu) u otro |
-| 7 | Snapshots y recuperación | Por evaluar en el Sprint 0 |
-| 8 | Sandbox para agentes | bubblewrap + seccomp o contenedores |
-| 9 | Proveedor cloud inicial | Por definir |
-| 10 | Modelo local predeterminado | Según perfil de hardware |
-| 11 | Arquitectura definitiva del AI Gateway | Por definir |
-| 12 | Actualización de componentes propios | APT firmado |
-| 13 | Requisitos mínimos de RAM y almacenamiento | 8 GB de RAM (propuesta) |
-| 14 | Licencias y redistribución | Núcleo open source; qué partes Pro/Enterprise son cerradas |
-| 15 | Telemetría y privacidad | Ninguna por defecto (propuesta) |
+| 1 | Nombre comercial | Nuxai (confirmado por Liga el 2026-12-11) |
+| 2 | Identidad visual y branding | Apariencia Noche (mockup A) y logo de onda de puntos, elegidos en el Sprint 2 |
+| 3 | Versión exacta de Ubuntu LTS | 26.04 LTS ([ADR 0006](../decisions/0006-version-ubuntu.md), propuesto) |
+| 4 | Sistema de archivos | btrfs sobre LUKS2 ([ADR 0007](../decisions/0007-construccion-iso.md)) |
+| 5 | Método de construcción de la ISO | Script propio con mmdebstrap, casper y xorriso ([ADR 0007](../decisions/0007-construccion-iso.md)) |
+| 6 | Instalador | Calamares con la configuración de Lubuntu como base ([ADR 0007](../decisions/0007-construccion-iso.md)) |
+| 7 | Snapshots y recuperación | snapper y `nuxai-rollback` ([ADR 0007](../decisions/0007-construccion-iso.md)) |
+| 8 | Sandbox para agentes | ADR en el Sprint 14 |
+| 9 | Proveedor cloud inicial | ADR en el Sprint 6 |
+| 10 | Modelo local predeterminado | Qwen3.5 2B Q4_K_M ([ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md)); la recomendación por equipo se decide por medición ([ADR 0020](../decisions/0020-recomendacion-por-medicion.md)) |
+| 11 | Arquitectura definitiva del AI Gateway | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md) |
+| 12 | Actualización de componentes propios | APT firmado y `nuxai update` ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)) |
+| 13 | Requisitos mínimos de RAM y almacenamiento | 4 GB de RAM sin GPU como caso base ([ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), propuesto); 8 GB en la versión 1.0 |
+| 14 | Licencias y redistribución | Núcleo GPL-3.0-only ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la fase 6 |
+| 15 | Telemetría y privacidad | Ninguna ([estándar de ingeniería](../../CLAUDE.md)); nube solo con permiso explícito y aviso ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 | 16 | Precios de los planes | Después de validar el producto |
 
 ## 21. Criterios de la primera beta
@@ -380,31 +339,23 @@ No se consideran cerradas; cada una se resuelve con un ADR.
 La beta no está terminada solo porque el escritorio arranque. Debe cumplir:
 
 1. ISO instalable que arranca en hardware x86-64 validado.
-2. Sesión LXQt sobre Wayland y labwc, con Internet funcional.
-3. Asistente operativo con inferencia local y un proveedor cloud.
-4. Cambio entre modelos y gestión básica de modelos.
-5. Indexación de documentos y respuestas con referencias.
-6. Agente que ejecuta herramientas autorizadas, con confirmación de operaciones sensibles y registro de acciones.
-7. Actualización del sistema y recuperación probadas.
-8. Documentación de instalación y pruebas básicas de seguridad.
-9. Secure Boot y cifrado de disco activados por defecto.
-10. Todos los servicios Nuxai sin root, con perfil AppArmor y sandbox de systemd.
-11. Pruebas de prompt injection y fuzzing pasando en el CI.
-12. Auditoría de seguridad externa sin hallazgos críticos abiertos.
-13. Política de divulgación de vulnerabilidades publicada.
+2. Sesión LXQt sobre Wayland y labwc, con Internet.
+3. Asistente con inferencia local (llama.cpp, acelerada en GPU en el hardware validado) y un proveedor cloud; gestión básica de modelos con caché única.
+4. Dictado, lectura en voz alta y OCR locales.
+5. Modo offline estricto y prueba de egreso en verde.
+6. Indexación de documentos y respuestas con referencias.
+7. Agente con herramientas autorizadas de solo lectura, permisos por herramienta y registro.
+8. Actualización de sistema, motor y modelos, y recuperación, probadas.
+9. ISO reproducible y firmada con llave en hardware.
+10. Secure Boot y cifrado de disco activados por defecto.
+11. Todos los servicios Nuxai sin root, con perfil AppArmor y sandbox de systemd.
+12. Pruebas de prompt injection y fuzzing pasando en el CI.
+13. Auditoría de seguridad externa sin hallazgos críticos abiertos y política de divulgación publicada.
+14. Documentación de instalación y pruebas básicas de seguridad.
 
-## 22. Próximo paso: Sprint 0, definición y preparación
+## 22. Estado
 
-No se desarrollan varios sprints a la vez. El Sprint 0 deja listo todo lo necesario para que cualquier desarrollador, o Claude Code, trabaje de forma reproducible; las tareas están en el [hito Sprint 0](https://github.com/ligarius/nuxai/milestone/1).
-
-1. Fijar la versión de Ubuntu LTS y la lista de paquetes de LXQt y labwc.
-2. Estándares de código, reglas de ramas y configuración de Claude Code (`CLAUDE``.md`).
-3. Documento de arquitectura y plan de pruebas.
-4. Entorno QEMU/KVM reproducible.
-5. CI con controles de seguridad y puerta de seguridad de la fase.
-6. Decisión de licencia.
-
-Resultado esperado: cualquier desarrollador clona el repositorio y reproduce el entorno siguiendo la documentación. Después vienen los Sprints 1 a 3: base Ubuntu, escritorio y primera ISO instalable (hito H1).
+El Sprint 0 (definición y preparación) se cerró el 2026-12-10. El avance de cada sprint está en los [hitos de GitHub](https://github.com/ligarius/nuxai/milestones) y el plan, en el [roadmap](../roadmap/README.md).
 
 ## Cambios respecto a la versión anterior de esta propuesta
 
@@ -412,8 +363,28 @@ Resultado esperado: cualquier desarrollador clona el repositorio y reproduce el 
 |---|---|---|
 | Sistema protegido | Imagen inmutable desde el inicio | APT + snapshots en el MVP; imágenes se evalúan después |
 | Construcción de la ISO | mkosi | Por decidir (mkosi o herramientas de Ubuntu) |
-| Runtime local | llama.cpp primero | Los cuatro a elección: llama.cpp por defecto; Ollama, vLLM y LocalAI desde el Hub (ADR 0009) |
+| Runtime local | llama.cpp primero | Los cuatro a elección: llama.cpp por defecto; Ollama, vLLM y LocalAI desde el Hub ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)); la beta lleva solo llama.cpp ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)) |
 | Interfaz propia | Qt/QML o Tauri | React + TypeScript sobre Tauri, Qt 6/QML para piezas nativas |
 | Hardware | 5 niveles, CPU primero | 3 perfiles (Basic, Pro, Workstation); AI Basic cubre equipos sin GPU |
 | Modelo comercial | Opcional | Community + Pro + Enterprise |
 | CLIs, Hub y agentes especializados | En el plan principal | P1, después del MVP |
+
+## Cambios de la versión 1.1
+
+2026-12-15. Primera versión en el repositorio ([#50](https://github.com/ligarius/nuxai/issues/50)). No toma decisiones nuevas: alinea el texto de la 1.0 con los ADR ya aceptados.
+
+| Sección | Cambio | Origen |
+|---|---|---|
+| Encabezado | El archivo del repo manda; el documento de claude.ai queda como espejo | #50, regla 1 de [CLAUDE.md](../../CLAUDE.md) |
+| 2 | Ubuntu 26.04; btrfs sobre LUKS2 con snapper | [ADR 0006](../decisions/0006-version-ubuntu.md) (propuesto), [ADR 0007](../decisions/0007-construccion-iso.md) |
+| 3, 4, 13, 17 | Un solo motor local en la beta (llama.cpp); los otros tres en la fase 6; modelo inicial | [ADR 0012](../decisions/0012-alcance-de-la-beta.md), [ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md), [ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md) |
+| 4, 10 | Streaming con Server-Sent Events sobre socket Unix, no WebSocket | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md) |
+| 5 | AI Basic: el ADR propuesto baja el caso base de 8 a 4 GB (se indica que está propuesto); backends por fabricante | [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), [ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
+| 9, 13 | Dictado, lectura y OCR mínimos entran en la beta; voz avanzada sigue en P1 | [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
+| 12 | Método de la ISO, instalador y recuperación decididos | [ADR 0007](../decisions/0007-construccion-iso.md) |
+| 13 | Bloques P0 F (IA implícita) y G (privacidad de red); System Agent solo de consulta | [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md), [ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md) |
+| 14 | Repositorio `nuxai` | Ya creado así |
+| 15 | La tabla del roadmap se sustituye por el [roadmap revisado](../roadmap/README.md); se quita la tabla de choques, ya resuelta allí | [ADR 0012](../decisions/0012-alcance-de-la-beta.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
+| 20 | Estado de cada decisión pendiente con su ADR | ADR 0006 a 0022 |
+| 21 | Criterios de la beta alineados con la revisión del roadmap | [ADR 0012](../decisions/0012-alcance-de-la-beta.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md), [ADR 0017](../decisions/0017-firma-sbom-y-reproducibilidad.md) |
+| 22 | El "próximo paso" del Sprint 0 pasa a estado y enlaces | Sprint 0 cerrado |

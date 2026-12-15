@@ -1,6 +1,6 @@
 # Arquitectura de Nuxai
 
-Resumen técnico de la [especificación maestra](../product/spec.md) y de los ADR en [`docs/decisions/`](../decisions/). Si este documento y un ADR no coinciden, manda el ADR; cualquier cambio de arquitectura se propone como ADR nuevo.
+Resumen técnico de la [especificación maestra](../product/especificacion-maestra.md) y de los ADR en [`docs/decisions/`](../decisions/). Si este documento y un ADR no coinciden, manda el ADR; cualquier cambio de arquitectura se propone como ADR nuevo.
 
 Principio rector: la inteligencia artificial es una capacidad del sistema operativo, no una aplicación aislada.
 

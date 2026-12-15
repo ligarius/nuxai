@@ -37,7 +37,7 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 
 ## Controles principales
 
-Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor por servicio, sandbox de systemd, permisos por capacidades para agentes, sandbox por agente, separación instrucciones/datos, gateway sin puertos de red, modelos solo en formatos seguros y verificados, cortafuegos, claves en llavero cifrado, APT firmado con llave en hardware, builds reproducibles, SBOM, firmas Sigstore, análisis estático, fuzzing y auditorías externas.
+Ver la [sección 11 de la especificación maestra](../product/especificacion-maestra.md#11-seguridad-y-privacidad): Secure Boot, LUKS2, AppArmor por servicio, sandbox de systemd, permisos por capacidades para agentes, sandbox por agente, separación instrucciones/datos, gateway sin puertos de red, modelos solo en formatos seguros y verificados, cortafuegos, claves en llavero cifrado, APT firmado con llave en hardware, builds reproducibles, SBOM, firmas Sigstore, análisis estático, fuzzing y auditorías externas.
 
 ## Riesgos aceptados en el MVP
 
