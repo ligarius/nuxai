@@ -41,7 +41,7 @@ Estado del CI (2026-12-15): CodeQL, gitleaks y `cargo audit` (workflow `Auditor�
 Las alucinaciones de paquetes son un riesgo de seguridad: alguien puede registrar el nombre inventado con código malicioso. Por eso:
 
 - Toda dependencia nueva se declara en el PR, con enlace a su repositorio oficial.
-- El CI rechaza dependencias que no estén en la lista aprobada (`docs/development/dependencias-aprobadas.md`, se crea en S0-06) hasta que una persona las revise.
+- El CI rechaza dependencias que no estén en la [lista aprobada](dependencias-aprobadas.md) hasta que una persona las revise (job `Dependencias aprobadas`; hoy cubre el `Cargo.lock`).
 - Se prefieren paquetes de Ubuntu o crates/paquetes con mantenimiento activo y muchos usuarios.
 
 ## Capa 5. Revisión independiente
