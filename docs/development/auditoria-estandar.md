@@ -144,7 +144,7 @@ Jobs que hacen fallar el estándar. Los cuatro existentes son checks requeridos 
 | Local 1 | 344 MiB | 136 MiB | 184 MiB | 24 MiB |
 | Local 2 | 341 MiB | 134 MiB | 184 MiB | 23 MiB |
 | Local 3 | 341 MiB | 134 MiB | 184 MiB | 24 MiB |
-| CI (runner `ubuntu-24.04`, ejecución 49636069727) | 375 MiB | 144 MiB | 196 MiB | 35 MiB |
+| CI (runner `ubuntu-24.04`, ejecución 49636069731) | 375 MiB | 144 MiB | 196 MiB | 35 MiB |
 
 La diferencia entre la sesión y el CI (unos 30 MiB) es de máquina: otro procesador y otro kernel del anfitrión. La cifra comparable con la VM es la de #138.
 
