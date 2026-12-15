@@ -70,6 +70,12 @@ Ver la [sección 11 de la especificación maestra](../product/especificacion-mae
 | Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
 | Agentes de solo lectura en la beta y CPU + Vulkan (ADR 0016) | Sin escritura ni ejecución de agentes en la beta; sin drivers NVIDIA propietarios ni ROCm en la base de confianza de la beta | La puerta de la fase 3 se aplica a herramientas de lectura; escritura, ejecución, NVIDIA y ROCm se analizan al entrar en la fase 6 |
 
+## Salida del modelo hacia la interfaz (revisión externa 1.3)
+
+| Hallazgo | Riesgo | Tratamiento |
+|---|---|---|
+| Una inyección hace que el modelo escriba una imagen, una etiqueta o un CSS que el cliente carga solo | Exfiltración sin clic de lo que haya en el contexto | El gateway reemplaza imágenes y etiquetas con URL remota (`guard.rs`, con pruebas adversariales en el CI); lo que un filtro de texto no ve (imágenes por referencia, CSS, SVG) lo cubre el [contrato de renderizado seguro](renderizado-seguro.md), requisito del Sprint 8 |
+
 ## ISO e instalación (Sprint 3, ADR 0007)
 
 | Hallazgo | Riesgo | Tratamiento |
