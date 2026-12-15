@@ -42,6 +42,18 @@ jobs:
           NUXAI_MOTOR: docker
         run: tests/performance/webkit-pss.sh
 
+  adr:
+    name: Coherencia de ADR
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ningún documento cita un ADR reemplazado ni le da otro estado
+        run: tests/unit/adr-coherencia.sh
+
   shell:
     name: ShellCheck
     runs-on: ubuntu-24.04
@@ -188,6 +200,8 @@ jobs:
         run: tests/unit/presupuesto-ram.sh
       - name: La prueba de presión se para antes de atascar la VM
         run: tests/unit/presion-guardia.sh
+      - name: Las marcas de la consola serie no se cumplen con el eco
+        run: tests/unit/marcas-serie.sh
 
   sbom:
     name: SBOM SPDX de la ISO
