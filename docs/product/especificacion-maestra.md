@@ -205,7 +205,7 @@ Como el MVP no es inmutable, se compensa con AppArmor estricto, snapshots antes 
 ### 11.3 Cadena de suministro
 
 - Builds reproducibles de la ISO y de los paquetes, generados solo en el CI, nunca en equipos personales.
-- SBOM (lista de componentes) publicada con cada versión y firmas de artefactos con Sigstore.
+- SBOM (lista de componentes) publicada con cada versión y firma OpenPGP de las releases con llave en token de hardware (`SHA256SUMS.gpg`, [ADR 0017](../decisions/0017-firma-sbom-y-reproducibilidad.md)).
 - Dependencias fijadas por versión y hash; escaneo automático de vulnerabilidades (Dependabot, `cargo audit`, `pip-audit`, `npm audit`).
 - Acciones de GitHub fijadas por hash, permisos mínimos en los workflows, secretos de firma separados del CI de pruebas.
 - Ramas protegidas, revisión obligatoria de al menos otra persona, commits firmados y autenticación de dos factores para todos los mantenedores.
@@ -311,9 +311,9 @@ Cada tarea para Claude Code es pequeña e incluye: objetivo, alcance, archivos a
 
 La idea de un Linux preparado para agentes ya se explora: [Fedora Hummingbird](https://www.redhat.com/en/about/press-releases/fedora-hummingbird-linux-brings-agentic-linux-builders) (Red Hat, para quienes construyen agentes), la visión de [SUSE](https://www.suse.com/c/the-shift-to-an-agentic-os-suses-approach-to-linux-in-the-age-of-ai/) para empresas, y referencias de escritorio y rendimiento como [Pop!_OS](https://system76.com/pop/) y [CachyOS](https://cachyos.org/). Nuxai se diferencia por la experiencia de escritorio integrada, ligera, híbrida local/cloud, en español y pensada para todos los niveles de usuario.
 
-## 20. Decisiones pendientes
+## 20. Decisiones
 
-No se consideran cerradas; cada una se resuelve con un ADR.
+Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están cerradas; las marcadas "propuesto" o "ADR en el Sprint N" siguen pendientes.
 
 | # | Decisión | Estado |
 |---|---|---|
