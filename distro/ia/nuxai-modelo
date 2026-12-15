@@ -178,6 +178,26 @@ def instalado(conf: dict[str, str]) -> bool:
     return os.path.isfile(os.path.join(carpeta(), conf["ARCHIVO"]))
 
 
+def instalado_y_verificado(conf: dict[str, str]) -> bool:
+    """El archivo del destino cuenta solo si tiene la suma del modelo.
+
+    Si hay otro archivo con ese nombre (dañado, a medias o puesto a mano),
+    se borra para que la instalación lo reemplace.
+    """
+    destino = os.path.join(carpeta(), conf["ARCHIVO"])
+    if not os.path.lexists(destino):
+        return False
+    if os.path.isfile(destino) and not os.path.islink(destino):
+        suma = hashlib.sha256()
+        with open(destino, "rb") as f:
+            while bloque := f.read(BLOQUE):
+                suma.update(bloque)
+        if suma.hexdigest() == conf["SHA256"]:
+            return True
+    os.unlink(destino)
+    return False
+
+
 def descargar(conf: dict[str, str], salida) -> str:
     url = url_modelo(conf)
     if not host_permitido(url):
@@ -235,8 +255,8 @@ def servicio() -> int:
                 if e.errno in (errno.EAGAIN, errno.EACCES):
                     raise Error("ya hay una instalación en curso") from None
                 raise
-            if instalado(conf):
-                avisar(salida, f"OK {conf['ARCHIVO']} ya estaba instalado")
+            if instalado_y_verificado(conf):
+                avisar(salida, f"OK {conf['ARCHIVO']} ya estaba instalado (SHA-256 verificado)")
                 return 0
             if orden == "descargar":
                 destino = descargar(conf, salida)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # nuxai-modelo (ADR 0022, #124) sin systemd ni red, como usuario normal:
 #   1. desde un archivo correcto instala el modelo (0644) y no deja temporales;
+#      un archivo previo con otra suma no cuenta como instalado;
 #   2. con otra suma, o si no es GGUF, lo rechaza y no queda en la carpeta;
 #   3. falla antes de copiar si el archivo pasa del máximo o no hay espacio;
 #   4. no descarga de un host que no es de Hugging Face (ni por redirección);
@@ -61,7 +62,16 @@ fi
 salida="$(servicio '{"orden":"estado"}')"
 contiene 'modelo.gguf instalado' "$salida" "estado: instalado"
 salida="$(servicio "{\"orden\":\"importar\",\"tamano\":$tam}" "$modelo")"
-contiene 'ya estaba instalado' "$salida" "no reinstala lo que ya está"
+contiene 'ya estaba instalado (SHA-256 verificado)' "$salida" "no reinstala lo que ya está"
+# 1b. Un archivo previo dañado en el destino no cuenta como instalado: se
+#     comprueba su suma y se reemplaza por el bueno.
+printf 'GGUF\003\000\000\000dañado' >"$t/modelos/modelo.gguf"
+salida="$(servicio "{\"orden\":\"importar\",\"tamano\":$tam}" "$modelo" || true)"
+if grep -q '^OK instalado' <<<"$salida" && cmp -s "$modelo" "$t/modelos/modelo.gguf"; then
+  ok "reemplaza un archivo previo que no tiene la suma del modelo"
+else
+  falla "archivo previo dañado: $salida"
+fi
 rm -f "$t/modelos/modelo.gguf"
 
 # 2. Otra suma / no es GGUF.
