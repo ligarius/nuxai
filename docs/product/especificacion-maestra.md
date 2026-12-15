@@ -333,6 +333,7 @@ No se consideran cerradas; cada una se resuelve con un ADR.
 | 14 | Licencias y redistribución | Núcleo GPL-3.0-only ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la fase 6 |
 | 15 | Telemetría y privacidad | Ninguna ([estándar de ingeniería](../../CLAUDE.md)); nube solo con permiso explícito y aviso ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 | 16 | Precios de los planes | Después de validar el producto |
+| 17 | Decisiones de la revisión externa | Varias cuentas por equipo ([ADR 0023](../decisions/0023-multiusuario-local.md)), voz y OCR por el gateway ([ADR 0024](../decisions/0024-pipeline-de-voz.md)), admisión y prioridades ([ADR 0025](../decisions/0025-control-de-admision-y-qos.md)), cifrado en reposo ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), egreso supervisado ([ADR 0027](../decisions/0027-egreso-supervisado.md)), arranque medido con TPM ([ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md)); aceptadas el 2026-12-15 |
 
 ## 21. Criterios de la primera beta
 
