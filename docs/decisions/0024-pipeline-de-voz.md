@@ -1,6 +1,6 @@
 # ADR 0024: Dictado, lectura en voz alta y OCR por el gateway
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #149
 
