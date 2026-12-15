@@ -135,6 +135,18 @@ Jobs que hacen fallar el estándar. Los cuatro existentes son checks requeridos 
 | P12 | Dependabot actualiza digests de imágenes usadas desde scripts | Documentación oficial de Dependabot, ecosistema `docker` | Pendiente: #73 |
 | P13 | `tesseract-ocr-spa` 4.1.0 es compatible con `tesseract` 5.5 | `tesseract --list-langs` y OCR de una imagen de prueba en `ubuntu:26.04` | Pendiente: #71 |
 
+### Medición de P11 (2026-12-15)
+
+`tests/performance/webkit-pss.sh`: ventana GTK 3 con un WebView de WebKitGTK 4.1 (2.52.6, el motor de Tauri 2 en Linux) mostrando una página local vacía, en labwc sin pantalla dentro de `ubuntu:26.04`, 20 s de reposo. Tres ejecuciones en la sesión de Claude Code y una en el job `PSS de WebKitGTK (P11, medición)` del CI:
+
+| Ejecución | PSS total | Principal (Python + GTK) | `WebKitWebProcess` | `WebKitNetworkProcess` |
+|---|---|---|---|---|
+| Local 1 | 344 MiB | 136 MiB | 184 MiB | 24 MiB |
+| Local 2 | 341 MiB | 134 MiB | 184 MiB | 23 MiB |
+| Local 3 | 341 MiB | 134 MiB | 184 MiB | 24 MiB |
+
+Cómo leerla: es un piso, no la cifra de AI Desktop. Página vacía, sin el sandbox de bubblewrap, renderizado por software (sin GPU), en contenedor y no en la VM, y con Python en lugar del binario de Tauri. Como referencia, el escritorio en reposo usa una mediana de 495 MiB en la VM de 4 GB y el motor con Qwen3.5 2B cargado deja 3230 MiB disponibles (PR #128). La decisión Tauri o Qt/QML se toma con la app Tauri real en la VM (#138).
+
 ## 6. Recorte de alcance (equipo de una persona)
 
 20 sprints de dos semanas para una persona con Claude Code no caben con el alcance actual sin recortar pruebas o seguridad, que el estándar no permite recortar. Propuesta en el ADR 0016 (#62). **Aceptada por Liga el 2026-12-10**; el roadmap ya la refleja:

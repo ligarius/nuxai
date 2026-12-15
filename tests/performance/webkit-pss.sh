@@ -63,11 +63,17 @@ done
     || { cat /tmp/app.log; echo "[webkit] FALLA: no arrancó WebKitWebProcess"; exit 1; }
   sleep "$ESPERA"
 
-  pss() { awk "/^Pss:/ {s+=\$2} END {print s+0}" "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
+  # Como el propio usuario: root sin CAP_SYS_PTRACE no puede leer smaps de otro.
+  pss() { runuser -u medidor -- awk "/^Pss:/ {s+=\$2} END {print s+0}" "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
   suma() { local t=0 p; for p in $(pgrep -u medidor -f "$1" || true); do t=$((t + $(pss "$p"))); done; echo "$t"; }
   principal=$(suma "webkit-pss.py"); web=$(suma WebKitWebProcess); red=$(suma WebKitNetworkProcess)
   total=$((principal + web + red))
   mib() { echo $(( ($1 + 512) / 1024 )); }
   echo "NUXAI-WEBKIT pss_total_mib=$(mib $total) principal_mib=$(mib $principal) web_mib=$(mib $web) red_mib=$(mib $red) reposo_s=$ESPERA"
-  [ "$web" -gt 0 ] || { echo "[webkit] FALLA: PSS del proceso web en 0"; exit 1; }
+  if [ "$web" -eq 0 ] || [ "$principal" -eq 0 ]; then
+    echo "[webkit] FALLA: la ventana o el proceso web no siguen vivos"
+    ps -u medidor -o pid,rss,args || true
+    tail -n 40 /tmp/app.log
+    exit 1
+  fi
 '
