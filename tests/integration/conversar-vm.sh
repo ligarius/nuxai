@@ -246,4 +246,6 @@ if parado != "si":
     fallo("el motor no se detuvo tras la inactividad")
 resultado.close()
 PY
+# Cada línea dice con cuánta RAM se midió (4 y 8 GB en el CI, #131).
+sed -i -E "s/^(NUXAI-CONVERSAR|NUXAI-MOTOR) /\1 ram_mb=${NUXAI_RAM_MB:-4096} /" "$trabajo/resultado.txt"
 echo "Resultado en $trabajo/resultado.txt"
