@@ -1,6 +1,6 @@
 # ADR 0023: Varias personas en el mismo equipo
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #148
 
