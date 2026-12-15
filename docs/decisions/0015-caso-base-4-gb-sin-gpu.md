@@ -6,7 +6,7 @@
 
 ## Contexto
 
-La especificación define AI Basic como "solo CPU, desde 8 GB de RAM" ([spec.md](../product/spec.md)). El estándar de ingeniería del proyecto ([CLAUDE.md](../../CLAUDE.md)) pide que el equipo sin GPU sea el caso base y que cada función diga qué hace en 4 y 8 GB. Hoy no hay ninguna cifra de RAM medida en el repo (auditoría, [auditoria-estandar.md](../development/auditoria-estandar.md)).
+La especificación define AI Basic como "solo CPU, desde 8 GB de RAM" ([especificación maestra 1.0](../product/especificacion-maestra.md)). El estándar de ingeniería del proyecto ([CLAUDE.md](../../CLAUDE.md)) pide que el equipo sin GPU sea el caso base y que cada función diga qué hace en 4 y 8 GB. Hoy no hay ninguna cifra de RAM medida en el repo (auditoría, [auditoria-estandar.md](../development/auditoria-estandar.md)).
 
 ## Decisión
 
