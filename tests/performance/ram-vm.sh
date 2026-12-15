@@ -188,8 +188,11 @@ def arrancar_y_entrar(etapa):
 
 def escritorio_listo(etapa):
     t = 600
+    # La marca va partida (ESCRI""TORIO): la terminal repite la orden y, entera,
+    # el eco cumpliría la espera antes de que el escritorio esté arriba (#130).
     enviar(f"for i in $(seq 1 {t // 5}); do pgrep -x labwc >/dev/null && pgrep -x lxqt-panel >/dev/null "
-           f"&& {{ echo ESCRITORIO=si; break; }}; sleep 5; done; pgrep -x labwc >/dev/null || echo ESCRITORIO=no")
+           f"&& {{ echo ESCRI\"\"TORIO=si; break; }}; sleep 5; done; "
+           f"pgrep -x labwc >/dev/null || echo ESCRI\"\"TORIO=no")
     if esperar(r"ESCRITORIO=(\w+)", t + 60).group(1) != "si":
         print(f"FALLO [{etapa}]: la sesión gráfica (labwc + lxqt-panel) no arrancó", file=sys.stderr)
         sys.exit(1)
