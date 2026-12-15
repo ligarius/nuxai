@@ -32,6 +32,8 @@ El CI es el juez, no el agente. En cada PR:
 | Pruebas unitarias e integración, con cobertura mínima en código nuevo | Lógica incorrecta |
 | Verificación de dependencias | Paquetes inventados o con nombre parecido a uno real (*slopsquatting*) |
 | Escaneo de seguridad (CodeQL, gitleaks, `cargo audit`, `pip-audit`, `npm audit`) | Vulnerabilidades y secretos |
+
+Estado del CI (2026-12-15): CodeQL, gitleaks y `cargo audit` (workflow `Auditoría de dependencias`, también semanal) corren hoy. `pip-audit` y `npm audit` se añaden en la tarea que cree el primer `uv.lock` o `package-lock.json`. La cobertura mínima todavía no se mide: #141.
 | Archivos de bloqueo obligatorios (`Cargo.lock`, `uv.lock`, `package-lock.json`) | Versiones que cambian solas |
 
 ### Dependencias nuevas
