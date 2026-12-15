@@ -144,6 +144,9 @@ Jobs que hacen fallar el estándar. Los cuatro existentes son checks requeridos 
 | Local 1 | 344 MiB | 136 MiB | 184 MiB | 24 MiB |
 | Local 2 | 341 MiB | 134 MiB | 184 MiB | 23 MiB |
 | Local 3 | 341 MiB | 134 MiB | 184 MiB | 24 MiB |
+| CI (runner `ubuntu-24.04`, ejecución 49636069727) | 375 MiB | 144 MiB | 196 MiB | 35 MiB |
+
+La diferencia entre la sesión y el CI (unos 30 MiB) es de máquina: otro procesador y otro kernel del anfitrión. La cifra comparable con la VM es la de #138.
 
 Cómo leerla: es un piso, no la cifra de AI Desktop. Página vacía, sin el sandbox de bubblewrap, renderizado por software (sin GPU), en contenedor y no en la VM, y con Python en lugar del binario de Tauri. Como referencia, el escritorio en reposo usa una mediana de 495 MiB en la VM de 4 GB y el motor con Qwen3.5 2B cargado deja 3230 MiB disponibles (PR #128). La decisión Tauri o Qt/QML se toma con la app Tauri real en la VM (#138).
 
