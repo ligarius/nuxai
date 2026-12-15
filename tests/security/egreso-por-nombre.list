@@ -1,0 +1,9 @@
+# Servicios de nuxai.slice con egreso a destinos que no tienen IP fija, así
+# que no pueden llevar IPAddressDeny=any ni entrar en egreso-permitido.list
+# (que va por IP). Cada uno necesita un ADR aceptado que lo justifique y su
+# propio filtro de destinos en el programa.
+# Formato: <unidad> <hosts separados por comas>   # ADR
+#
+# La prueba de egreso no los arranca: sin una descarga pedida, su contador
+# tiene que seguir en cero como el del resto del slice.
+nuxai-modelo@.service huggingface.co,cdn-lfs.huggingface.co,*.hf.co   # ADR 0022

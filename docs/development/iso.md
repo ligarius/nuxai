@@ -77,7 +77,16 @@ La ISO trae el AI Gateway (`nuxai-ai-core`, [ADR 0021](../decisions/0021-arquite
 
 - El gateway se compila al construir la ISO con el `cargo` y `rustc` de Ubuntu 26.04 y `Cargo.lock`.
 - Arrancan solos `nuxai-ai-core.service` y `nuxai-motor.socket`; `llama-server` solo corre mientras hay peticiones.
-- La ISO **no lleva el modelo** (#70). Sin él, `/health` informa `engine_state: "sin-modelo"` y `/v1/chat/completions` responde 503 `model_not_installed`. El modelo va en `/var/lib/nuxai/modelos/` (ruta en `/etc/nuxai/motor.conf`); el comando para ponerlo es #124.
+- La ISO **no lleva el modelo** (#70). Sin él, `/health` informa `engine_state: "sin-modelo"` y `/v1/chat/completions` responde 503 `model_not_installed`. El modelo va en `/var/lib/nuxai/modelos/` (ruta en `/etc/nuxai/motor.conf`).
+- Para ponerlo ([ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md)), desde una cuenta del grupo `nuxai` y sin `sudo`:
+
+  ```sh
+  nuxai-modelo instalar                  # descarga Qwen3.5 2B Q4_K_M (1,2 GB, Apache 2.0) de la revisión fijada
+  nuxai-modelo instalar --desde ARCHIVO  # sin red, por ejemplo desde un pendrive
+  nuxai-modelo estado
+  ```
+
+  El servicio `nuxai-modelo@.service` (usuario `nuxai-modelos`, sin root) solo acepta el archivo de `/usr/lib/nuxai/modelo-inicial.conf` y lo verifica por SHA-256 antes de dejarlo donde lo lee el motor.
 - Pueden usar el gateway las cuentas del grupo `nuxai`: el usuario live (`nuxai-live`) y el que crea el instalador. Por eso el instalador rechaza nombres que ya existen en el sistema, como `nuxai`.
 - RAM en reposo: solo el gateway (~4 MB de RSS medidos en #110). El motor no ocupa nada hasta la primera petición y se descarga tras `NUXAI_INACTIVIDAD`.
 

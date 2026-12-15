@@ -1,0 +1,20 @@
+# Socket del instalador del modelo inicial (ADR 0022, #124). Lo usan las
+# cuentas del grupo nuxai con `nuxai-modelo`; cada conexión arranca una
+# instancia de nuxai-modelo@.service. Sin conexiones no corre nada.
+[Unit]
+Description=Socket del instalador del modelo de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0022-instalar-el-modelo-inicial.md
+
+[Socket]
+ListenStream=/run/nuxai/modelo.sock
+SocketUser=root
+SocketGroup=nuxai
+SocketMode=0660
+DirectoryMode=0755
+Accept=yes
+# Una instalación a la vez (el servicio también se bloquea), más una
+# conexión para `nuxai-modelo estado`.
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target

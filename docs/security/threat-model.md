@@ -79,3 +79,11 @@ Ver la sección 11 de la especificación maestra: Secure Boot, LUKS2, AppArmor p
 | El marcador de pruebas (`nuxai-marcador-arranque`) escribe en `ttyS0` | En hardware real podría escribir en un dispositivo serie | Solo corre en máquinas virtuales, sin red (`PrivateNetwork=yes`) y sin acceso a `/home` |
 | Contraseñas del instalador en un archivo de configuración | Una contraseña en un archivo puede quedar en un registro | Se leen como `CLAVE=valor` sin ejecutar el archivo, se pasan por stdin a `cryptsetup` y `chpasswd` (nunca como argumento) y la copia en `/run` se borra al terminar; en el CI son aleatorias por ejecución |
 | Paquetes de la ISO desde una instantánea de `snapshot.ubuntu.com` | Un espejo manipulado podría colar paquetes | APT verifica la firma del archivo de Ubuntu (`ubuntu-keyring`) también en la instantánea; la lista de paquetes de cada ISO se publica (`.manifest`) |
+
+## IA en la imagen e instalación del modelo (Sprint 5, ADR 0022)
+
+| Hallazgo | Riesgo | Tratamiento |
+|---|---|---|
+| La ISO trae el AI Gateway y el motor (#123) | Más servicios en la imagen | Sin root, solo sockets Unix, en `nuxai.slice`; el motor solo corre con peticiones; el usuario de la sesión necesita el grupo `nuxai` |
+| `nuxai-modelo` es el primer componente de IA con red (ADR 0022) | Un servicio con egreso podría usarse para sacar datos o bajar algo malicioso | Solo descarga el modelo fijado (revisión y SHA-256), por HTTPS a `huggingface.co` y sus CDN, también en las redirecciones; usuario propio `nuxai-modelos` sin root y sin acceso a `/home`; no queda residente; con `--desde` no usa la red; la prueba de egreso exige cero paquetes sin una descarga pedida |
+| Cualquier cuenta del grupo `nuxai` puede lanzar una descarga de 1,2 GB | Uso de disco y red sin que lo pida un administrador | Una instalación a la vez, tope de tamaño, comprobación de espacio libre; un archivo que no coincide se borra antes de llegar a la carpeta del motor |
