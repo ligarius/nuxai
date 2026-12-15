@@ -10,7 +10,7 @@
 [![CI](https://github.com/ligarius/nuxai/actions/workflows/ci.yml/badge.svg)](https://github.com/ligarius/nuxai/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
-> **Nuxai está en pre-alfa.** Hoy existe el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland) en una máquina virtual de desarrollo, y la primera ISO instalable está en construcción. **La IA todavía no está integrada.** La beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
+> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en una VM de 4 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
 
 ![Escritorio Noche de Nuxai con el gestor de archivos y una terminal abiertos](docs/img/escritorio-noche.png)
 
@@ -29,7 +29,7 @@ Nuxai le da la vuelta. La IA se convierte en un **servicio del sistema operativo
 
 ## Qué podrás hacer
 
-Este es el alcance de la beta ([especificación](docs/product/spec.md), [ADR 0012](docs/decisions/0012-alcance-de-la-beta.md)). **Ninguna de estas funciones existe todavía**; el sprint indica cuándo está planificada.
+Este es el alcance de la beta ([especificación](docs/product/spec.md), [ADR 0012](docs/decisions/0012-alcance-de-la-beta.md)). **Ninguna de estas funciones existe todavía para el usuario**; el sprint indica cuándo está planificada. Lo que ya hay por debajo está en [Dónde estamos](#dónde-estamos).
 
 | Función | Qué hace | Sprint |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Dos equipos con la misma RAM rinden distinto. En el primer arranque, Nuxai medir
 
 ## Seguridad y privacidad
 
-La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Los servicios de IA todavía no existen: estas son las reglas que cada uno debe cumplir para entrar.
+La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Estas son las reglas que cada servicio de IA debe cumplir para entrar; el gateway y el motor ya las cumplen en lo que les toca, con pruebas en el CI.
 
 - **Ningún componente de IA corre como root.** Cada servicio tiene usuario propio, perfil AppArmor y sandbox de systemd.
 - **Local-first verificable.** Los servicios arrancan con la red denegada; el gateway y el motor escuchan solo en sockets Unix; una prueba de egreso en el CI falla ante cualquier conexión no autorizada ([ADR 0014](docs/decisions/0014-politica-de-red-y-modo-offline.md)).
@@ -102,8 +102,8 @@ El plan son 20 sprints de dos semanas hasta la beta pública. Es una estimación
 
 | Fase | Sprints | Contenido | Estado |
 | --- | --- | --- | --- |
-| 0. Plataforma Linux | S0–S3 | Escritorio base, hardware y capa de cómputo, ISO instalable | En curso: S0–S2 cerrados, S3 (ISO) en marcha |
-| 1. AI Core | S4–S7 | Gateway, llama.cpp, proveedor cloud y router, Model Manager | Pendiente |
+| 0. Plataforma Linux | S0–S3 | Escritorio base, hardware y capa de cómputo, ISO instalable | En curso: quedan tareas abiertas de S2 y S3 (instalador gráfico, ISO idéntica entre máquinas, firma) |
+| 1. AI Core | S4–S7 | Gateway, llama.cpp, proveedor cloud y router, Model Manager | En curso: S4 (gateway) cerrado, S5 (llama.cpp) casi cerrado |
 | 2. AI Desktop | S8–S11 | Interfaz, asistente, dictado, lectura y OCR, modo offline | Pendiente |
 | 4. Memoria | S12–S13 | Índice, RAG, búsqueda y memoria | Pendiente |
 | 3. Agentes | S14–S16 | Agentes de solo lectura, MCP, permisos y sandbox | Pendiente |
@@ -115,10 +115,14 @@ Lo que ya existe en `main`:
 
 - Escritorio LXQt sobre labwc y Wayland, con el tema Noche, pantalla de inicio SDDM propia y bloqueo de pantalla.
 - Una VM de desarrollo con UEFI, Secure Boot y TPM 2.0 que se crea con un comando.
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0020.
-- CI con lint de Markdown y shell, búsqueda de secretos y CodeQL.
+- Una ISO instalable (arranque híbrido BIOS y UEFI con Secure Boot) con LUKS2 y btrfs con snapshots, que el CI construye, instala en QEMU y prueba con una vuelta atrás tras una actualización rota ([ADR 0007](docs/decisions/0007-construccion-iso.md)).
+- El AI Gateway (`services/ai-core`, Rust): API compatible con OpenAI solo en un socket Unix con token local, streaming con SSE y filtros contra *prompt injection* ([ADR 0021](docs/decisions/0021-arquitectura-del-ai-gateway.md)).
+- El motor llama.cpp detrás del gateway, cargado con la primera petición y descargado por inactividad ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)), también en CPU sin AVX2.
+- El modelo inicial (Qwen3.5 2B) se instala a pedido, verificado por SHA-256 ([ADR 0022](docs/decisions/0022-instalar-el-modelo-inicial.md)). La ISO no lo lleva dentro.
+- Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en una VM de 4 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128), con las cifras medidas).
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0022.
 
-Lo que todavía no hay: ISO descargable, IA de ningún tipo y cifras de RAM o rendimiento medidas. Ninguna cifra se publicará sin una medición reproducible.
+Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
 ## Probarlo hoy
 
@@ -166,4 +170,4 @@ Nuxai es software libre bajo la [GNU General Public License v3.0](LICENSE) (`GPL
 
 ---
 
-**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and the 4 GB machine without a GPU as the baseline. It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today only the desktop base exists; AI is not integrated yet and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.
+**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and the 4 GB machine without a GPU as the baseline. It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today the desktop base, an installable ISO and the local AI core (gateway and on-demand llama.cpp engine, tested offline in a 4 GB VM) exist; there is no AI user interface yet, and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.
