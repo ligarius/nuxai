@@ -1,6 +1,6 @@
 # ADR 0026: Cifrado en reposo de los datos de IA
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #151
 
