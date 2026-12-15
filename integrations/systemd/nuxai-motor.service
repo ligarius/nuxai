@@ -13,8 +13,11 @@ Type=exec
 EnvironmentFile=/etc/nuxai/motor.conf
 # --no-repack: sin la copia reordenada de los pesos en memoria anónima
 # (Qwen3.5 2B: 728 → 237 MiB, misma velocidad; medido en #115/#116).
+# --reasoning off: la API del gateway solo devuelve el contenido; el
+# razonamiento sería espera invisible para la persona en una CPU de 4 GB
+# (mismo ajuste con que el corpus de #122 probó el modelo).
 ExecStart=/usr/bin/llama-server --model ${NUXAI_MODELO} --alias ${NUXAI_MODELO_ID} \
-  --host /run/nuxai/motor/llama.sock --no-webui --no-repack \
+  --host /run/nuxai/motor/llama.sock --no-webui --no-repack --reasoning off \
   --ctx-size ${NUXAI_CONTEXTO} --threads ${NUXAI_HILOS} --parallel 1
 # El motor se da por arrancado cuando su socket existe; así el puente no
 # conecta antes de tiempo. Mientras carga el modelo responde 503 y el
