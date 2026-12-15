@@ -1,6 +1,6 @@
 # ADR 0028: Arranque medido y desbloqueo con TPM
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #153
 
