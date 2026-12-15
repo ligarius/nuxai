@@ -138,6 +138,15 @@ jobs:
           tests/integration/conversar-vm.sh bios
           cat out/conversar/resultado.txt
 
+      # El runner tiene 16 GB: cabe la VM de 8 GB, el otro equipo de referencia.
+      - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 8 GB, #131)
+        env:
+          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
+          NUXAI_RAM_MB: "8192"
+        run: |
+          tests/integration/conversar-vm.sh bios
+          cat out/conversar/resultado.txt
+
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb
 
