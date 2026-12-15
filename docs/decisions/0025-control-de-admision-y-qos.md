@@ -1,6 +1,6 @@
 # ADR 0025: Control de admisión y prioridades en el gateway
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #150
 
