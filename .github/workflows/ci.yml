@@ -173,6 +173,8 @@ jobs:
         run: tests/unit/presupuesto-ram.sh
       - name: La prueba de presión se para antes de atascar la VM
         run: tests/unit/presion-guardia.sh
+      - name: Las marcas de la consola serie no se cumplen con el eco
+        run: tests/unit/marcas-serie.sh
 
   sbom:
     name: SBOM SPDX de la ISO
