@@ -161,7 +161,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Registros de la consola serie
-        if: failure()
+        if: always()
         run: |
           for f in out/instalar-*.log out/oom-comparar/*/serie.log; do
             [ -f "$f" ] || continue

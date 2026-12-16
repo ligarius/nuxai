@@ -151,6 +151,19 @@ def leer():
     except OSError:
         pass
 
+def esperar_o_nada(patron, t):
+    """Como esperar(), pero devuelve None al vencer el plazo en vez de fallar."""
+    global bufer
+    fin = time.time() + t
+    while time.time() < fin:
+        leer()
+        m = re.search(patron, bufer)
+        if m:
+            bufer = bufer[m.end():]
+            return m
+        time.sleep(0.5)
+    return None
+
 def esperar(patron, t=limite):
     global bufer
     fin = time.time() + t
@@ -266,7 +279,17 @@ bucle = esperar(r"BUCLE=(\d+)", 60).group(1)
 orden("sleep 5")
 enviar(f"echo '{clave}' | sudo -S -p '' env NUXAI_HIJO_ADJ=0 NUXAI_RESERVA_MIB=0 NUXAI_PSI_MAX=90 "
        "/usr/local/sbin/presion-memoria.py aleatorios 6144 600")
-pres = esperar(r"NUXAI-PRESION ([^\r\n]+)", 1500).group(1).strip()
+pres_m = esperar_o_nada(r"NUXAI-PRESION ([^\r\n]+)", 1500)
+if pres_m is None:
+    # La VM no terminó la presión en 25 min: ¿responde la consola?
+    n += 1
+    enviar(f"echo VIVA-{n}-$((1+1))")
+    responde = esperar_o_nada(rf"VIVA-{n}-2", 300) is not None
+    anotar(f"NUXAI-OOMCMP mecanismo={mecanismo} escritorio=atascado consola={'responde' if responde else 'sin-respuesta'} "
+           f"disponible_reposo_mib={base_mib} disponible_con_motor_mib={con_motor_mib} presion=[sin-fin-en-1500s]")
+    resultado.close()
+    sys.exit(0)
+pres = pres_m.group(1).strip()
 orden(f"kill {bucle} 2>/dev/null; pkill -f conversar-cliente.py; true", 60)
 orden("sleep 10")
 
