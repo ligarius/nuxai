@@ -42,6 +42,30 @@ jobs:
           NUXAI_MOTOR: docker
         run: tests/performance/webkit-pss.sh
 
+  gate-escritorio:
+    name: Gate de escritorio (Tauri frente a QML, medición)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: App Tauri 2 y app QML equivalentes en labwc sin pantalla, ubuntu:26.04
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/performance/gate-escritorio.sh | tee gate.log
+      - name: Resumen
+        run: |
+          {
+            echo "### Gate de escritorio (#138)"
+            echo
+            echo "| App | Repetición | Primer render (ms) | PSS (MiB) | Pico RSS (MiB) |"
+            echo "|---|---|---|---|---|"
+            sed -n 's/^NUXAI-GATE app=\([a-z]*\) rep=\([0-9]*\) primer_render_ms=\([0-9]*\) pss_mib=\([0-9]*\) pico_rss_mib=\([0-9]*\).*/| \1 | \2 | \3 | \4 | \5 |/p' gate.log
+          } >> "$GITHUB_STEP_SUMMARY"
+
   adr:
     name: Coherencia de ADR
     runs-on: ubuntu-24.04
