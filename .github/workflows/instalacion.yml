@@ -99,13 +99,26 @@ jobs:
       - name: Volver atrás tras una actualización rota (BIOS)
         run: tests/installation/rollback-test.sh bios
 
-      - name: RAM en reposo (5 arranques), presión sin swap y con zram, y OOM en el slice de IA (BIOS, 4 GB)
+      # VM de referencia de la beta: 8 GB (ADR 0032, #194). La de 4 GB sigue
+      # corriendo como prueba informativa: no bloquea, pero sus cifras quedan
+      # en el registro para ver qué se rompe antes de la edición lite.
+      - name: RAM en reposo (5 arranques), presión sin swap y con zram, y OOM en el slice de IA (BIOS, 8 GB)
+        env:
+          NUXAI_RAM_MB: "8192"
         run: |
           tests/performance/ram-vm.sh --presion --oom bios
           cat out/ram-vm/resultado.txt
 
-      - name: Presupuesto de RAM (ADR 0018)
+      - name: Presupuesto de RAM (ADR 0018, 8 GB)
         run: tests/performance/comprobar-presupuesto.sh out/ram-vm/resultado.txt
+
+      - name: RAM en reposo, presión y OOM (BIOS, 4 GB, informativa)
+        continue-on-error: true
+        run: |
+          mv out/ram-vm out/ram-vm-8gb
+          tests/performance/ram-vm.sh --presion --oom bios || { tail -n 200 out/ram-vm/serie.log; exit 1; }
+          cat out/ram-vm/resultado.txt
+          tests/performance/comprobar-presupuesto.sh out/ram-vm/resultado.txt
 
       # Modelo inicial (#115) con revisión fijada; conversar-vm.sh comprueba
       # su SHA-256 antes de usarlo. Se guarda entre ejecuciones.
@@ -131,14 +144,7 @@ jobs:
           path: out/modelos
           key: modelo-qwen3.5-2b-q4km-aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
 
-      - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 4 GB, #125)
-        env:
-          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
-        run: |
-          tests/integration/conversar-vm.sh bios
-          cat out/conversar/resultado.txt
-
-      # El runner tiene 16 GB: cabe la VM de 8 GB, el otro equipo de referencia.
+      # El runner tiene 16 GB: cabe la VM de 8 GB, la de referencia (ADR 0032).
       - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 8 GB, #131)
         env:
           NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
@@ -147,13 +153,60 @@ jobs:
           tests/integration/conversar-vm.sh bios
           cat out/conversar/resultado.txt
 
+      - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 4 GB, #125, informativa)
+        continue-on-error: true
+        env:
+          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
+        run: |
+          tests/integration/conversar-vm.sh bios || { tail -n 200 out/conversar/serie.log; exit 1; }
+          cat out/conversar/resultado.txt
+
+      # Candidato a modelo por defecto de la beta (ADR 0032, #194): Qwen3.5 4B
+      # Q4_K_M, revisión y suma de la medición de #115 (run 48980640670).
+      # Es una medición: no bloquea hasta que Liga decida el modelo.
+      - name: Recuperar el modelo candidato (Qwen3.5 4B)
+        id: cache-modelo-4b
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/modelos-4b
+          key: modelo-qwen3.5-4b-q4km-00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+
+      - name: Descargar el modelo candidato (Qwen3.5 4B)
+        if: steps.cache-modelo-4b.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          mkdir -p out/modelos-4b
+          curl -fsSL --retry 3 -o out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf \
+            https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf
+          echo "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4  out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf" | sha256sum -c -
+
+      - name: Guardar el modelo candidato (Qwen3.5 4B)
+        if: steps.cache-modelo-4b.outputs.cache-hit != 'true' && hashFiles('out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf') != ''
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/modelos-4b
+          key: modelo-qwen3.5-4b-q4km-00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+
+      - name: Conversar con Qwen3.5 4B en Nuxai instalado, sin red (BIOS, 8 GB, medición)
+        continue-on-error: true
+        env:
+          NUXAI_MODELO_GGUF: out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf
+          NUXAI_MODELO_ARCHIVO: Qwen3.5-4B-Q4_K_M.gguf
+          NUXAI_MODELO_SUMA: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+          NUXAI_MODELO_ID: qwen3.5-4b
+          NUXAI_RAM_MB: "8192"
+        run: |
+          tests/integration/conversar-vm.sh bios || { tail -n 200 out/conversar/serie.log; exit 1; }
+          cat out/conversar/resultado.txt
+
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb
 
       - name: Registros de la consola serie
         if: failure()
         run: |
-          for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log out/conversar/serie.log; do
+          for f in out/instalar-*.log out/rollback-*.log out/ram-vm-8gb/serie.log out/ram-vm/serie.log out/conversar/serie.log; do
             [ -f "$f" ] || continue
             echo "== $f"; tail -n 200 "$f"
           done
