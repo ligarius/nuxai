@@ -4,13 +4,15 @@
 
 **Un Linux donde la IA es parte del sistema, no una app más.** Local primero, sin telemetría, pensado para el equipo que ya tienes.
 
+El corazón de Nuxai es el **AI Core**: un servicio de IA local (gateway, motor bajo demanda y modelos verificados) que cualquier aplicación usa por una API local. La distro Nuxai es la forma completa y de referencia de usarlo; después de la primera release, el AI Core también se podrá instalar en un Ubuntu 26.04 sin reinstalar el sistema ([ADR 0031](docs/decisions/0031-plataforma-primero.md), [#190](https://github.com/ligarius/nuxai/issues/190)).
+
 [![Licencia GPL-3.0-only](https://img.shields.io/badge/licencia-GPL--3.0--only-2DD4BF)](LICENSE)
 ![Estado: pre-alfa](https://img.shields.io/badge/estado-pre--alfa-orange)
 ![Base: Ubuntu 26.04 LTS](https://img.shields.io/badge/base-Ubuntu%2026.04%20LTS-E95420)
 [![CI](https://github.com/ligarius/nuxai/actions/workflows/ci.yml/badge.svg)](https://github.com/ligarius/nuxai/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
-> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en una VM de 4 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
+> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, publicada y firmada como [v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1), y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en VMs de 4 y 8 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
 
 ![Escritorio Noche de Nuxai con el gestor de archivos y una terminal abiertos](docs/img/escritorio-noche.png)
 
@@ -24,7 +26,7 @@ Nuxai le da la vuelta. La IA se convierte en un **servicio del sistema operativo
 
 - **Un solo motor y una sola caché de modelos para todo el equipo.** Un modelo se descarga una vez, se verifica por suma SHA-256 y lo comparten todas las aplicaciones a través de una API local compatible con OpenAI ([ADR 0013](docs/decisions/0013-cache-unica-de-modelos.md)).
 - **Funciona sin Internet por defecto.** Los modelos corren en tu equipo con llama.cpp. La nube es opcional, con tu propia clave (BYOK) y con un aviso visible cada vez que algo sale de tu equipo.
-- **Funciona sin GPU.** El equipo de 4 GB de RAM sin tarjeta gráfica es el caso base, no un modo degradado ([ADR 0015](docs/decisions/0015-caso-base-4-gb-sin-gpu.md)). Si tienes GPU, se acelera con Vulkan ([ADR 0011](docs/decisions/0011-capa-de-computo-y-drivers.md)).
+- **Funciona sin GPU.** Un equipo de 8 GB de RAM sin tarjeta gráfica es el mínimo de la beta y su caso base, no un modo degradado; una edición lite para 4 GB llegará después de la beta ([ADR 0032](docs/decisions/0032-beta-con-8-gb.md), aceptado). Si tienes GPU, se acelera con Vulkan ([ADR 0011](docs/decisions/0011-capa-de-computo-y-drivers.md)).
 - **Primero la IA que ayuda sin pedir permiso para actuar.** Dictado, lectura en voz alta, OCR y búsqueda en tus documentos llegan antes que los agentes, y los agentes de la beta solo leen ([ADR 0016](docs/decisions/0016-ia-implicita-antes-que-agentes.md)).
 
 ## Qué podrás hacer
@@ -84,7 +86,7 @@ Más detalle en la [arquitectura](docs/architecture/overview.md).
 
 ### El motor, solo cuando hace falta
 
-En un equipo de 4 GB no cabe un modelo residente junto al escritorio. Por eso el modelo se carga con la primera petición, se descarga tras un rato sin uso y nunca hay más de uno cargado a la vez ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)). Los servicios de IA viven en un grupo de memoria propio con límites, de modo que si la RAM se acaba muere el motor y no tu sesión ([ADR 0018](docs/decisions/0018-presupuestos-de-recursos-y-oom.md)).
+Un modelo residente le quita RAM al escritorio aunque nadie lo use. Por eso el modelo se carga con la primera petición, se descarga tras un rato sin uso y nunca hay más de uno cargado a la vez ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)). Los servicios de IA viven en un grupo de memoria propio con límites, de modo que si la RAM se acaba muere el motor y no tu sesión ([ADR 0018](docs/decisions/0018-presupuestos-de-recursos-y-oom.md)).
 
 ### Recomendaciones medidas, no adivinadas
 
@@ -104,6 +106,17 @@ La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions
 Modelo de amenazas en [docs/security/threat-model.md](docs/security/threat-model.md). Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
 
 ## Dónde estamos
+
+El orden de trabajo lo manda la **ruta demo** ([ADR 0029](docs/decisions/0029-ruta-demo-y-alcance.md)): cada hito es algo que una persona puede comprobar, y el siguiente no empieza hasta publicar el anterior.
+
+| Hito | Qué se podrá hacer | Estado |
+| --- | --- | --- |
+| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: primera release firmada publicada ([v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1)); falta que otra persona la verifique. Admisión del gateway, gate de escritorio y arranque en frío en revisión |
+| M2 | Dictar y escuchar respuestas en voz alta, todo local | Pendiente |
+| M3 | Preguntar por tus documentos y recibir respuestas con referencias | Pendiente |
+| M4 | Actualizar con vuelta atrás probada, nube opcional con tu clave y arranque dual | Pendiente |
+
+La tabla de fases de abajo describe el contenido completo de la beta por sprints.
 
 El plan son 20 sprints de dos semanas hasta la beta pública. Es una estimación, no una fecha comprometida. Detalle en el [roadmap](docs/roadmap/README.md) y en los [hitos](https://github.com/ligarius/nuxai/milestones).
 
@@ -129,11 +142,23 @@ Lo que ya existe en `main`:
 - Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en VMs de 4 y 8 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128) y [PR #133](https://github.com/ligarius/nuxai/pull/133), con las cifras medidas).
 - Controles en el CI: coherencia de los ADR (ningún documento cita uno reemplazado), `cargo audit`, lista de dependencias aprobadas del gateway y pruebas adversariales de sus filtros.
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0029. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) está aceptado; el 0030 (llave de firma en software hasta tener un token) está propuesto.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0032. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados; el 0032 (beta con 8 GB como mínimo y edición lite de 4 GB después) también está aceptado; el 0030 (llave de firma en software hasta tener un token) está propuesto.
 
-Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
+Lo que todavía no hay: interfaz de IA, proveedor cloud y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
 ## Probarlo hoy
+
+### Descargar y verificar la primera release
+
+La [v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1) trae la ISO, su lista de paquetes (`.manifest`), el SBOM (`.spdx.json`), `SHA256SUMS` y su firma `SHA256SUMS.gpg`, hecha con la llave de [`distro/keys/nuxai-release.asc`](distro/keys/nuxai-release.asc) (huella `41D3 9322 1D67 BFBE 2024  38B2 D261 D00C 0660 A4AE`). Es una ISO de la ruta demo, para probar en una VM o en un equipo de pruebas, no para el uso diario. Con los cinco archivos en una carpeta y un clon de este repositorio:
+
+```sh
+scripts/release/verificar.sh <carpeta> distro/keys/nuxai-release.asc
+```
+
+Tiene que decir `OK: firma válida y sumas correctas`. Está probado en Linux; en Git Bash para Windows, con la versión actual del script, solo con una simulación ([PR #198](https://github.com/ligarius/nuxai/pull/198)). El detalle está en [release.md](docs/development/release.md).
+
+### Escritorio en una VM de desarrollo
 
 Puedes levantar el escritorio en una máquina virtual. Hace falta un host Ubuntu 24.04 o 26.04 en x86-64; con KVM va mucho más rápido.
 
@@ -179,4 +204,4 @@ Nuxai es software libre bajo la [GNU General Public License v3.0](LICENSE) (`GPL
 
 ---
 
-**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and the 4 GB machine without a GPU as the baseline. It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today the desktop base, an installable ISO and the local AI core (gateway and on-demand llama.cpp engine, tested offline in a 4 GB VM) exist; there is no AI user interface yet, and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.
+**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and an 8 GB machine without a GPU as the beta's baseline (a 4 GB lite edition comes after the beta). It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today the desktop base, an installable ISO and the local AI core (gateway and on-demand llama.cpp engine, tested offline in a 4 GB VM) exist; there is no AI user interface yet, and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.
