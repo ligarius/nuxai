@@ -129,7 +129,7 @@ Lo que ya existe en `main`:
 - Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en VMs de 4 y 8 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128) y [PR #133](https://github.com/ligarius/nuxai/pull/133), con las cifras medidas).
 - Controles en el CI: coherencia de los ADR (ningún documento cita uno reemplazado), `cargo audit`, lista de dependencias aprobadas del gateway y pruebas adversariales de sus filtros.
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0029. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) está aceptado.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0029 y el 0031. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados.
 
 Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
