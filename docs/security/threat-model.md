@@ -83,6 +83,12 @@ Aceptadas; todavía no implementadas. Cada una baja un riesgo concreto:
 | [0027](../decisions/0027-egreso-supervisado.md) | Cada servicio con red propia multiplica los caminos de fuga | Un solo proxy de egreso con lista de destinos; los demás servicios sin red | S6 |
 | [0028](../decisions/0028-arranque-medido-y-sellado-tpm.md) | Un initrd o cargador manipulado captura la frase de LUKS2 | Desbloqueo con TPM2 + PIN sellado a las mediciones del arranque (#154) | S18 |
 
+## Llave de firma en software (ADR 0030, propuesto)
+
+| Riesgo aceptado | Efecto | Control compensatorio |
+|---|---|---|
+| La llave que firma las releases vive en el computador de la mantenedora, no en un token | Un malware que capture la frase de paso puede firmar como Nuxai | Frase de paso larga; llave nunca en el CI; las notas de la release lo declaran; revocación publicada si el equipo se compromete; fin de la excepción al tener token |
+
 ## Salida del modelo hacia la interfaz (revisión externa 1.3)
 
 | Hallazgo | Riesgo | Tratamiento |

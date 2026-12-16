@@ -34,6 +34,25 @@ Mover la subllave de firma al token: `gpg --edit-key "$huella"`, `key 1`, `keyto
 
 PIN del token: se cambian el PIN y el PIN de administración de fábrica (`gpg --card-edit`, `admin`, `passwd`). El token debe admitir ed25519; si no, se usa `rsa4096` en los dos comandos de arriba.
 
+## Excepción: llave en software hasta tener un token (ADR 0030, propuesto)
+
+Mientras no haya token, el [ADR 0030](../decisions/0030-llave-de-firma-en-software.md) (propuesto) deja la llave en el `~/.gnupg` del computador de la mantenedora. Pasos, en una terminal y con la red desconectada si se puede:
+
+```sh
+gpg --quick-gen-key "Nuxai Release <correo-del-proyecto>" ed25519 cert never   # pide la frase de paso
+huella="$(gpg --with-colons --list-keys | awk -F: '/^fpr/ { print $10; exit }')"
+gpg --quick-add-key "$huella" ed25519 sign 2y
+gpg --armor --export "$huella" > nuxai-release.asc        # pública: va a distro/keys/ en un PR
+gpg --armor --export-secret-keys "$huella" > nuxai-privada.asc
+```
+
+1. **Frase de paso:** larga (cinco o seis palabras al azar), guardada solo en el gestor de contraseñas de la mantenedora.
+2. **Respaldo:** el contenido de `nuxai-privada.asc` y el del certificado de revocación (`~/.gnupg/openpgp-revocs.d/<huella>.rev`) van como dos notas seguras en el gestor de contraseñas. Después se borra el archivo: `shred -u nuxai-privada.asc` (en macOS, `rm -P nuxai-privada.asc`).
+3. **Firmar:** igual que con token, `NUXAI_LLAVE=<huella> scripts/release/firmar.sh carpeta-release/`; gpg pide la frase en lugar del PIN.
+4. **Cuando llegue el token:** se crea en él una subllave de firma nueva (`gpg --quick-add-key "$huella" ed25519 sign 2y` y `keytocard`), se revoca la subllave en software (`revkey`), se publica la llave pública actualizada y se borra la llave privada del disco dejando solo el stub del token.
+
+El calendario y los pasos de pérdida o compromiso de abajo valen igual; "perder el token" se lee como "perder o comprometer el computador".
+
 ## Calendario
 
 | Cuándo | Qué |
