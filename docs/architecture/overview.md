@@ -136,6 +136,12 @@ Reglas que todos los contratos cumplen ([ADR 0005](../decisions/0005-seguridad-p
 | Sandbox de agentes (bubblewrap + seccomp o contenedores) | Sprint 14 (ADR 0016) |
 | Proveedor cloud inicial | Sprint 6 |
 | Arquitectura definitiva del AI Gateway | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md), aceptado |
-| Presupuesto de RAM de Tauri | Sprint 8 |
+| Presupuesto de RAM de Tauri | Sprint 8; piso medido de WebKitGTK en #138 |
+| Identidad del cliente por `SO_PEERCRED` y datos por cuenta | [ADR 0023](../decisions/0023-multiusuario-local.md), aceptado; antes del Sprint 12 |
+| Voz y OCR por el gateway | [ADR 0024](../decisions/0024-pipeline-de-voz.md), aceptado; Sprint 10 |
+| Cola de admisión y prioridades en el gateway | [ADR 0025](../decisions/0025-control-de-admision-y-qos.md), aceptado; Sprint 6 |
+| Cifrado en reposo de los datos de IA | [ADR 0026](../decisions/0026-cifrado-en-reposo.md), aceptado; Sprints 12–13 |
+| Egreso por un solo proxy supervisado | [ADR 0027](../decisions/0027-egreso-supervisado.md), aceptado; Sprint 6 |
+| Arranque medido y TPM + PIN | [ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md), aceptado; Sprint 18 |
 
 Plan de pruebas: [tests/README.md](../../tests/README.md). Roadmap: [docs/roadmap/README.md](../roadmap/README.md). Modelo de amenazas: [docs/security/threat-model.md](../security/threat-model.md).

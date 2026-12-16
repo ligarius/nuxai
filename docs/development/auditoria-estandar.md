@@ -60,7 +60,7 @@ Antipatrones prohibidos:
 
 ## 2. ADR propuestos
 
-Archivos en `docs/decisions/`, todos en estado propuesto:
+Archivos en `docs/decisions/`, todos propuestos el 2026-12-10. Estado al 2026-12-16: Liga aceptó del 0016 al 0020; el 0015 sigue propuesto.
 
 | ADR | Título | Decisión en una línea | Issue |
 |---|---|---|---|
