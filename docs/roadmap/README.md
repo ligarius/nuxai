@@ -128,6 +128,19 @@ Fase 6 (orientativa): S20 estabilización · S21 hardware ampliado (HIP/ROCm, dr
 
 Motores locales: llama.cpp por defecto y único de la beta; Ollama, vLLM y LocalAI llegan desde el Hub en la fase 6 ([ADR 0012](../decisions/0012-alcance-de-la-beta.md) sobre [ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)). Ningún modelo grande viene preinstalado. La especificación de producto y el modelo de amenazas se actualizan en el mismo PR que este roadmap.
 
+## Decisiones de la revisión externa (2026-12-15)
+
+Aceptadas por Liga el 2026-12-15. Se implementan en el sprint de la función que afectan:
+
+| ADR | Decisión | Sprint |
+|---|---|---|
+| [0023](../decisions/0023-multiusuario-local.md) | Otra cuenta local es adversaria: identidad por `SO_PEERCRED` en el gateway y datos de IA por cuenta | Antes del S12, el primer sprint que guarda datos de la persona |
+| [0024](../decisions/0024-pipeline-de-voz.md) | Dictado, lectura en voz alta y OCR por el gateway | S10 |
+| [0025](../decisions/0025-control-de-admision-y-qos.md) | Cola de admisión con prioridades y `429` en el gateway | S6 |
+| [0026](../decisions/0026-cifrado-en-reposo.md) | Cifrado en reposo de índice, memoria, historial y swap | S12–S13 |
+| [0027](../decisions/0027-egreso-supervisado.md) | Todo egreso pasa por un solo proxy supervisado | S6 |
+| [0028](../decisions/0028-arranque-medido-y-sellado-tpm.md) | Arranque medido y desbloqueo con TPM + PIN | S18 |
+
 ## Seguridad en cada fase
 
 La seguridad no espera a los agentes (ADR 0005). Cada fase cierra con su puerta. La fase 4 (memoria) se hace antes que la fase 3 (agentes) por el ADR 0016:

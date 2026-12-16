@@ -29,7 +29,7 @@ Nuxai le da la vuelta. La IA se convierte en un **servicio del sistema operativo
 
 ## Qué podrás hacer
 
-Este es el alcance de la beta ([especificación](docs/product/spec.md), [ADR 0012](docs/decisions/0012-alcance-de-la-beta.md)). **Ninguna de estas funciones existe todavía para el usuario**; el sprint indica cuándo está planificada. Lo que ya hay por debajo está en [Dónde estamos](#dónde-estamos).
+Este es el alcance de la beta ([especificación maestra](docs/product/especificacion-maestra.md), [ADR 0012](docs/decisions/0012-alcance-de-la-beta.md)). **Ninguna de estas funciones existe todavía para el usuario**; el sprint indica cuándo está planificada. Lo que ya hay por debajo está en [Dónde estamos](#dónde-estamos).
 
 | Función | Qué hace | Sprint |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ El plan son 20 sprints de dos semanas hasta la beta pública. Es una estimación
 | Fase | Sprints | Contenido | Estado |
 | --- | --- | --- | --- |
 | 0. Plataforma Linux | S0–S3 | Escritorio base, hardware y capa de cómputo, ISO instalable | En curso: quedan tareas abiertas de S2 y S3 (instalador gráfico, ISO idéntica entre máquinas, firma) |
-| 1. AI Core | S4–S7 | Gateway, llama.cpp, proveedor cloud y router, Model Manager | En curso: S4 (gateway) cerrado, S5 (llama.cpp) casi cerrado |
+| 1. AI Core | S4–S7 | Gateway, llama.cpp, proveedor cloud y router, Model Manager | En curso: S4 (gateway) cerrado; S5 (llama.cpp) cerrado salvo #137 (`systemd-oomd`) |
 | 2. AI Desktop | S8–S11 | Interfaz, asistente, dictado, lectura y OCR, modo offline | Pendiente |
 | 4. Memoria | S12–S13 | Índice, RAG, búsqueda y memoria | Pendiente |
 | 3. Agentes | S14–S16 | Agentes de solo lectura, MCP, permisos y sandbox | Pendiente |
@@ -126,8 +126,10 @@ Lo que ya existe en `main`:
 - El AI Gateway (`services/ai-core`, Rust): API compatible con OpenAI solo en un socket Unix con token local, streaming con SSE y filtros contra *prompt injection* ([ADR 0021](docs/decisions/0021-arquitectura-del-ai-gateway.md)).
 - El motor llama.cpp detrás del gateway, cargado con la primera petición y descargado por inactividad ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)), también en CPU sin AVX2.
 - El modelo inicial (Qwen3.5 2B) se instala a pedido, verificado por SHA-256 ([ADR 0022](docs/decisions/0022-instalar-el-modelo-inicial.md)). La ISO no lo lleva dentro.
-- Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en una VM de 4 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128), con las cifras medidas).
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0028; el 0029 (ruta demo) está propuesto.
+- Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en VMs de 4 y 8 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128) y [PR #133](https://github.com/ligarius/nuxai/pull/133), con las cifras medidas).
+- Controles en el CI: coherencia de los ADR (ningún documento cita uno reemplazado), `cargo audit`, lista de dependencias aprobadas del gateway y pruebas adversariales de sus filtros.
+- La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0028. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) está propuesto.
 
 Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
