@@ -3,13 +3,20 @@
   "productName": "nuxai-gate-tauri",
   "version": "0.0.0",
   "identifier": "org.nuxai.gate",
-  "build": { "frontendDist": "../ui" },
+  "build": {
+    "frontendDist": "../ui"
+  },
   "app": {
     "withGlobalTauri": false,
-    "windows": [{ "title": "Nuxai · gate de escritorio", "width": 800, "height": 600 }],
+    "windows": [],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost"
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.png"
+    ]
+  }
 }

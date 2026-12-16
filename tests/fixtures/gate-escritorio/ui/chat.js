@@ -2,6 +2,11 @@
 // (#138): 20 mensajes y una respuesta de 300 fragmentos en streaming
 // simulado, uno cada 10 ms. Sin red ni recursos remotos.
 "use strict";
+// Primer cuadro pintado: tras dos requestAnimationFrame el navegador ya
+// presentó un cuadro. La app Tauri escucha este cambio de título.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.title = "pintado";
+}));
 const lista = document.getElementById("mensajes");
 function agregar(texto, deUsuario) {
   const div = document.createElement("div");
