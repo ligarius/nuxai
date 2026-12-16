@@ -61,7 +61,7 @@ log="$trabajo/serie.log"
 lectura="${NUXAI_LECTURA_MBS:-}"
 limite_disco=""
 if [ -n "$lectura" ]; then
-  case "$lectura" in *[!0-9]* | 0) echo "NUXAI_LECTURA_MBS debe ser un entero positivo" >&2; exit 2 ;; esac
+  case "$lectura" in *[!0-9]* | 0*) echo "NUXAI_LECTURA_MBS debe ser un entero positivo sin ceros a la izquierda" >&2; exit 2 ;; esac
   limite_disco=",throttling.bps-read=$((lectura * 1000 * 1000))"
 fi
 
