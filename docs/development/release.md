@@ -73,6 +73,8 @@ scripts/release/verificar.sh /c/Users/<usuario>/Downloads/release-v0.1.0-m1 dist
 
 El `!` al final de la huella obliga a gpg a usar esa subllave. gpg pide la frase de paso en una ventana (pinentry de Git for Windows). Si `verificar.sh` no dice `Good signature` y `OK` para los tres archivos, no se publica.
 
+`verificar.sh` crea su carpeta temporal de gpg con `mkdir` y luego `chmod`, porque en Git Bash `mkdir -m 0700` falla y cortaba el script antes de revisar la firma (lo vio la firma de v0.1.0-m1). Si `chmod` no puede aplicar los permisos, gpg puede avisar de permisos inseguros en esa carpeta temporal: es solo un aviso y la verificación sigue. Con una versión anterior del script, verifica en Linux o en WSL.
+
 ## Prueba
 
 `tests/unit/firma.sh` firma una release falsa con llaves de usar y tirar y comprueba que la verificación acepta la buena y la firmada con una subllave, y rechaza una ISO alterada, una firma de otra llave y una firma de una llave revocada.
