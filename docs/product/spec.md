@@ -18,7 +18,7 @@ Este archivo es solo un índice para llegar rápido a cada parte.
 | ISO, actualizaciones y recuperación | [12. Actualizaciones, instalación y recuperación](especificacion-maestra.md#12-actualizaciones-instalación-y-recuperación) |
 | Qué entra en el MVP (P0) y qué después (P1) | [13. Alcance del MVP](especificacion-maestra.md#13-alcance-del-mvp) |
 | Sprints, hitos y puertas de seguridad | [Roadmap](../roadmap/README.md) |
-| Decisiones abiertas y cerradas | [20. Decisiones pendientes](especificacion-maestra.md#20-decisiones-pendientes) |
+| Decisiones abiertas y cerradas | [20. Decisiones](especificacion-maestra.md#20-decisiones) |
 | Cuándo está lista la beta | [21. Criterios de la primera beta](especificacion-maestra.md#21-criterios-de-la-primera-beta) |
 | Qué cambió entre versiones | [Cambios de la versión 1.1](especificacion-maestra.md#cambios-de-la-versión-11) |
 

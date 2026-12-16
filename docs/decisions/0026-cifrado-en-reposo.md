@@ -11,14 +11,14 @@ Revisión externa, hallazgo 2.4. El roadmap promete "memoria cifrada" en el Spri
 - Raíz y `/home` en btrfs dentro de LUKS2 ([ADR 0007](0007-construccion-iso.md)); `/boot` sin cifrar ([modelo de amenazas](../security/threat-model.md)). Con el equipo apagado, todo está cifrado; encendido y desbloqueado, cualquier proceso con permisos de Unix lee en claro.
 - Swap: solo zram, en RAM (`systemd-zram-generator`, `distro/packages/base.list`); no hay swap en disco. Por eso hoy no hay hibernación.
 - Ubuntu 26.04 trae `sqlcipher` 4.13.0, `fscrypt` 0.3.5, `systemd-homed`, `systemd-cryptsetup` y `tpm2-tools` (índice de `resolute`, 2026-12-15).
-- Varias cuentas por equipo, adversarias entre sí (decisión propuesta en #148).
+- Varias cuentas por equipo, adversarias entre sí ([ADR 0023](0023-multiusuario-local.md)).
 
 ## Decisión
 
 Una sola política para índice, memoria, historial y swap: **el disco cifrado (LUKS2) protege contra el robo del equipo apagado y los permisos de Unix por cuenta protegen entre personas**; no se añade una segunda capa de cifrado por archivo en la beta.
 
-1. **Dónde viven los datos:** índice, memoria e historial en el `$HOME` de cada cuenta (decisión propuesta en #148), modo 0700, nunca en `/var` ni en una base compartida.
-2. **Claves:** las de LUKS2. Desbloqueo por frase en el arranque; con TPM2 + PIN según la decisión propuesta en #153. Recuperación: la frase de LUKS2 y una clave de recuperación que el instalador muestra una vez (`systemd-cryptenroll --recovery-key`, a comprobar en systemd 259). Rotación: `cryptsetup luksChangeKey` / `systemd-cryptenroll`, documentada.
+1. **Dónde viven los datos:** índice, memoria e historial en el `$HOME` de cada cuenta ([ADR 0023](0023-multiusuario-local.md)), modo 0700, nunca en `/var` ni en una base compartida.
+2. **Claves:** las de LUKS2. Desbloqueo por frase en el arranque; con TPM2 + PIN según el [ADR 0028](0028-arranque-medido-y-sellado-tpm.md). Recuperación: la frase de LUKS2 y una clave de recuperación que el instalador muestra una vez (`systemd-cryptenroll --recovery-key`, a comprobar en systemd 259). Rotación: `cryptsetup luksChangeKey` / `systemd-cryptenroll`, documentada.
 3. **Swap:** se mantiene solo zram (en RAM, se pierde al apagar). Si algún día hay swap en disco, va dentro de LUKS2.
 4. **Hibernación:** no se ofrece en la beta (sin swap en disco no hay dónde escribir la RAM). Si se añade, la imagen va dentro de LUKS2 y se pide la frase o el TPM al volver.
 5. **"Memoria cifrada" (S13) significa esto**, y el criterio del roadmap se reescribe así: memoria en el disco cifrado, solo legible por su cuenta, y borrable de verdad (borrado completo del archivo y de sus copias en snapshots de btrfs según la política de snapshots de `/home`).

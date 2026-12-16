@@ -205,7 +205,7 @@ Como el MVP no es inmutable, se compensa con AppArmor estricto, snapshots antes 
 ### 11.3 Cadena de suministro
 
 - Builds reproducibles de la ISO y de los paquetes, generados solo en el CI, nunca en equipos personales.
-- SBOM (lista de componentes) publicada con cada versión y firmas de artefactos con Sigstore.
+- SBOM (lista de componentes) publicada con cada versión y firma OpenPGP de las releases con llave en token de hardware (`SHA256SUMS.gpg`, [ADR 0017](../decisions/0017-firma-sbom-y-reproducibilidad.md)).
 - Dependencias fijadas por versión y hash; escaneo automático de vulnerabilidades (Dependabot, `cargo audit`, `pip-audit`, `npm audit`).
 - Acciones de GitHub fijadas por hash, permisos mínimos en los workflows, secretos de firma separados del CI de pruebas.
 - Ramas protegidas, revisión obligatoria de al menos otra persona, commits firmados y autenticación de dos factores para todos los mantenedores.
@@ -311,9 +311,9 @@ Cada tarea para Claude Code es pequeña e incluye: objetivo, alcance, archivos a
 
 La idea de un Linux preparado para agentes ya se explora: [Fedora Hummingbird](https://www.redhat.com/en/about/press-releases/fedora-hummingbird-linux-brings-agentic-linux-builders) (Red Hat, para quienes construyen agentes), la visión de [SUSE](https://www.suse.com/c/the-shift-to-an-agentic-os-suses-approach-to-linux-in-the-age-of-ai/) para empresas, y referencias de escritorio y rendimiento como [Pop!_OS](https://system76.com/pop/) y [CachyOS](https://cachyos.org/). Nuxai se diferencia por la experiencia de escritorio integrada, ligera, híbrida local/cloud, en español y pensada para todos los niveles de usuario.
 
-## 20. Decisiones pendientes
+## 20. Decisiones
 
-No se consideran cerradas; cada una se resuelve con un ADR.
+Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están cerradas; las marcadas "propuesto" o "ADR en el Sprint N" siguen pendientes.
 
 | # | Decisión | Estado |
 |---|---|---|
@@ -333,6 +333,7 @@ No se consideran cerradas; cada una se resuelve con un ADR.
 | 14 | Licencias y redistribución | Núcleo GPL-3.0-only ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la fase 6 |
 | 15 | Telemetría y privacidad | Ninguna ([estándar de ingeniería](../../CLAUDE.md)); nube solo con permiso explícito y aviso ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 | 16 | Precios de los planes | Después de validar el producto |
+| 17 | Decisiones de la revisión externa | Varias cuentas por equipo ([ADR 0023](../decisions/0023-multiusuario-local.md)), voz y OCR por el gateway ([ADR 0024](../decisions/0024-pipeline-de-voz.md)), admisión y prioridades ([ADR 0025](../decisions/0025-control-de-admision-y-qos.md)), cifrado en reposo ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), egreso supervisado ([ADR 0027](../decisions/0027-egreso-supervisado.md)), arranque medido con TPM ([ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md)); aceptadas el 2026-12-15 |
 
 ## 21. Criterios de la primera beta
 
