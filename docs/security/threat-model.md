@@ -93,6 +93,12 @@ Con el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado), la beta 
 | Beta monousuario | Una segunda cuenta en el mismo equipo podría leer los datos de IA de la primera a través del gateway | El instalador crea una sola cuenta; los datos de IA viven en el `/home` de la persona; la documentación lo declara |
 | Sin cifrado propio de índice y memoria | Con la sesión abierta, un proceso de la misma cuenta lee el índice en claro | LUKS2 con el equipo apagado ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)); aviso visible la primera vez que se indexa |
 
+## Llave de firma en software (ADR 0030, propuesto)
+
+| Riesgo aceptado | Efecto | Control compensatorio |
+|---|---|---|
+| La llave que firma las releases vive en el computador de la mantenedora, no en un token | Un malware que capture la frase de paso puede firmar como Nuxai | Frase de paso larga; llave nunca en el CI; las notas de la release lo declaran; revocación publicada si el equipo se compromete; fin de la excepción al tener token |
+
 ## Salida del modelo hacia la interfaz (revisión externa 1.3)
 
 | Hallazgo | Riesgo | Tratamiento |
