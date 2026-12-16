@@ -12,7 +12,7 @@ El corazón de Nuxai es el **AI Core**: un servicio de IA local (gateway, motor 
 [![CI](https://github.com/ligarius/nuxai/actions/workflows/ci.yml/badge.svg)](https://github.com/ligarius/nuxai/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
-> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en una VM de 4 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
+> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en VMs de 4 y 8 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
 
 ![Escritorio Noche de Nuxai con el gestor de archivos y una terminal abiertos](docs/img/escritorio-noche.png)
 
@@ -26,7 +26,7 @@ Nuxai le da la vuelta. La IA se convierte en un **servicio del sistema operativo
 
 - **Un solo motor y una sola caché de modelos para todo el equipo.** Un modelo se descarga una vez, se verifica por suma SHA-256 y lo comparten todas las aplicaciones a través de una API local compatible con OpenAI ([ADR 0013](docs/decisions/0013-cache-unica-de-modelos.md)).
 - **Funciona sin Internet por defecto.** Los modelos corren en tu equipo con llama.cpp. La nube es opcional, con tu propia clave (BYOK) y con un aviso visible cada vez que algo sale de tu equipo.
-- **Funciona sin GPU.** El equipo de 4 GB de RAM sin tarjeta gráfica es el caso base, no un modo degradado ([ADR 0015](docs/decisions/0015-caso-base-4-gb-sin-gpu.md)). Si tienes GPU, se acelera con Vulkan ([ADR 0011](docs/decisions/0011-capa-de-computo-y-drivers.md)).
+- **Funciona sin GPU.** Un equipo de 8 GB de RAM sin tarjeta gráfica es el mínimo de la beta y su caso base, no un modo degradado; una edición lite para 4 GB llegará después de la beta ([ADR 0032](docs/decisions/0032-beta-con-8-gb.md), propuesto). Si tienes GPU, se acelera con Vulkan ([ADR 0011](docs/decisions/0011-capa-de-computo-y-drivers.md)).
 - **Primero la IA que ayuda sin pedir permiso para actuar.** Dictado, lectura en voz alta, OCR y búsqueda en tus documentos llegan antes que los agentes, y los agentes de la beta solo leen ([ADR 0016](docs/decisions/0016-ia-implicita-antes-que-agentes.md)).
 
 ## Qué podrás hacer
@@ -86,7 +86,7 @@ Más detalle en la [arquitectura](docs/architecture/overview.md).
 
 ### El motor, solo cuando hace falta
 
-En un equipo de 4 GB no cabe un modelo residente junto al escritorio. Por eso el modelo se carga con la primera petición, se descarga tras un rato sin uso y nunca hay más de uno cargado a la vez ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)). Los servicios de IA viven en un grupo de memoria propio con límites, de modo que si la RAM se acaba muere el motor y no tu sesión ([ADR 0018](docs/decisions/0018-presupuestos-de-recursos-y-oom.md)).
+Un modelo residente le quita RAM al escritorio aunque nadie lo use. Por eso el modelo se carga con la primera petición, se descarga tras un rato sin uso y nunca hay más de uno cargado a la vez ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)). Los servicios de IA viven en un grupo de memoria propio con límites, de modo que si la RAM se acaba muere el motor y no tu sesión ([ADR 0018](docs/decisions/0018-presupuestos-de-recursos-y-oom.md)).
 
 ### Recomendaciones medidas, no adivinadas
 
@@ -192,4 +192,4 @@ Nuxai es software libre bajo la [GNU General Public License v3.0](LICENSE) (`GPL
 
 ---
 
-**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and the 4 GB machine without a GPU as the baseline. It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today the desktop base, an installable ISO and the local AI core (gateway and on-demand llama.cpp engine, tested offline in a 4 GB VM) exist; there is no AI user interface yet, and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.
+**English.** Nuxai is a pre-alpha Linux distribution where AI is a system service, not an app: one local, OpenAI-compatible gateway and one shared model cache for every application, offline by default, no telemetry, and an 8 GB machine without a GPU as the beta's baseline (a 4 GB lite edition comes after the beta). It is built on Ubuntu 26.04 LTS with LXQt on labwc and Wayland. Today the desktop base, an installable ISO and the local AI core (gateway and on-demand llama.cpp engine, tested offline in a 4 GB VM) exist; there is no AI user interface yet, and the public beta is planned for Sprint 19. Contributions in English or Spanish are welcome.

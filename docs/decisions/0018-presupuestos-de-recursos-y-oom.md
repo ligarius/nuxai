@@ -3,6 +3,7 @@
 - Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #64
+- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (propuesto): la VM de referencia de los presupuestos pasa a 8 GB; la de 4 GB queda como prueba informativa
 
 ## Contexto
 

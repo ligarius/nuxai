@@ -3,6 +3,7 @@
 - Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #69
+- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (propuesto): los umbrales se fijan en el equipo de 8 GB sin GPU; con menos de 8 GB el instalador avisa de que no es un equipo soportado por la beta
 
 ## Contexto
 

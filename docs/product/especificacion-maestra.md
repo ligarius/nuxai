@@ -90,7 +90,7 @@ La primera versión apunta a x86-64. Un servicio de detección (`ai-hardware`) i
 
 | Perfil | Equipo | Uso de IA |
 |---|---|---|
-| AI Basic | Solo CPU y RAM: desde 8 GB en la versión 1.0; el [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md) (propuesto) baja el caso base a 4 GB | Modelos pequeños cuantizados con llama.cpp; cloud cuando haga falta |
+| AI Basic | Solo CPU y RAM: desde 8 GB, el caso base de la beta ([ADR 0032](../decisions/0032-beta-con-8-gb.md), propuesto); una edición lite de 4 GB llega después de la beta | Modelos pequeños cuantizados con llama.cpp; cloud cuando haga falta |
 | AI Pro | GPU dedicada | Modelos locales de mayor capacidad con llama.cpp y backend Vulkan ([ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md)) |
 | AI Workstation | GPU de alta capacidad o varias GPU | Modelos locales avanzados con llama.cpp y backend Vulkan; vLLM desde la fase 6 |
 
@@ -336,13 +336,14 @@ Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están 
 | 10 | Modelo local predeterminado | Qwen3.5 2B Q4_K_M ([ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md)); la recomendación por equipo se decide por medición ([ADR 0020](../decisions/0020-recomendacion-por-medicion.md)) |
 | 11 | Arquitectura definitiva del AI Gateway | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md) |
 | 12 | Actualización de componentes propios | APT firmado y `nuxai update` ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)) |
-| 13 | Requisitos mínimos de RAM y almacenamiento | 4 GB de RAM sin GPU como caso base ([ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), propuesto); 8 GB en la versión 1.0 |
+| 13 | Requisitos mínimos de RAM y almacenamiento | 8 GB de RAM sin GPU como mínimo de la beta y caso base; edición lite de 4 GB después de la beta ([ADR 0032](../decisions/0032-beta-con-8-gb.md), propuesto, que deja sin efecto el [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), propuesto) |
 | 14 | Licencias y redistribución | Núcleo GPL-3.0-only ([ADR 0008](../decisions/0008-licencia.md)); qué partes son Pro o Enterprise se decide en la fase 6 |
 | 15 | Telemetría y privacidad | Ninguna ([estándar de ingeniería](../../CLAUDE.md)); nube solo con permiso explícito y aviso ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 | 16 | Precios de los planes | Después de validar el producto |
 | 17 | Decisiones de la revisión externa | Varias cuentas por equipo ([ADR 0023](../decisions/0023-multiusuario-local.md)), voz y OCR por el gateway ([ADR 0024](../decisions/0024-pipeline-de-voz.md)), admisión y prioridades ([ADR 0025](../decisions/0025-control-de-admision-y-qos.md)), cifrado en reposo ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), egreso supervisado ([ADR 0027](../decisions/0027-egreso-supervisado.md)), arranque medido con TPM ([ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md)); aceptadas el 2026-12-15 |
 | 18 | Orden de trabajo y alcance de la demo | Ruta demo M1–M4 antes que más arquitectura; beta monousuario; proxy de egreso único después de la beta ([ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), aceptado) |
 | 19 | Qué es Nuxai | Plataforma primero: el AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; paquete para Ubuntu 26.04 después de M1 ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado) |
+| 20 | RAM de referencia de la beta | 8 GB sin GPU: presupuestos, niveles de recomendación y voz se miden en la VM de 8 GB; la VM de 4 GB del CI es informativa; modelo por defecto candidato Qwen3.5 4B Q4_K_M, por medición ([ADR 0032](../decisions/0032-beta-con-8-gb.md), propuesto) |
 
 ## 21. Criterios de la primera beta
 
@@ -389,7 +390,7 @@ El Sprint 0 (definición y preparación) se cerró el 2026-12-10. El avance de c
 | 2 | Ubuntu 26.04; btrfs sobre LUKS2 con snapper | [ADR 0006](../decisions/0006-version-ubuntu.md) (propuesto), [ADR 0007](../decisions/0007-construccion-iso.md) |
 | 3, 4, 13, 17 | Un solo motor local en la beta (llama.cpp); los otros tres en la fase 6; modelo inicial | [ADR 0012](../decisions/0012-alcance-de-la-beta.md), [ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md), [ADR 0022](../decisions/0022-instalar-el-modelo-inicial.md) |
 | 4, 10 | Streaming con Server-Sent Events sobre socket Unix, no WebSocket | [ADR 0021](../decisions/0021-arquitectura-del-ai-gateway.md) |
-| 5 | AI Basic: el ADR propuesto baja el caso base de 8 a 4 GB (se indica que está propuesto); backends por fabricante | [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), [ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
+| 5 | AI Basic: se mantiene desde 8 GB, caso base de la beta; la edición lite de 4 GB va después (se indica que está propuesto); backends por fabricante | [ADR 0032](../decisions/0032-beta-con-8-gb.md), [ADR 0015](../decisions/0015-caso-base-4-gb-sin-gpu.md), [ADR 0011](../decisions/0011-capa-de-computo-y-drivers.md), [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
 | 9, 13 | Dictado, lectura y OCR mínimos entran en la beta; voz avanzada sigue en P1 | [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) |
 | 12 | Método de la ISO, instalador y recuperación decididos | [ADR 0007](../decisions/0007-construccion-iso.md) |
 | 13 | Bloques P0 F (IA implícita) y G (privacidad de red); System Agent solo de consulta | [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md), [ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md) |
