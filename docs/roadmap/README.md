@@ -4,9 +4,9 @@
 
 Esta revisión (2026-12-10, #47) mete la capa de cómputo en la fase 0, adelanta la decisión de sistema de archivos y rollback, reduce el MVP a un motor local y añade la IA implícita (dictado y lectura) antes que los agentes. El [ADR 0016](../decisions/0016-ia-implicita-antes-que-agentes.md) (aceptado el 2026-12-10) añade el OCR, pone el índice y la búsqueda antes que los agentes, deja los agentes de solo lectura en la beta, acota la aceleración a CPU + Vulkan y reserva un sprint de colchón.
 
-## Dos carriles (revisión 2026-12-16, ADR 0029 propuesto)
+## Dos carriles (revisión 2026-12-16, ADR 0029 aceptado)
 
-Tres revisiones externas coincidieron: hay que dejar de ampliar la arquitectura y demostrar el producto. El [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (propuesto) ordena el trabajo en dos carriles. **Regla de triage: un trabajo entra en la ruta demo solo si bloquea la demo.** El avance se mide por lo que una persona puede hacer, no por sprints cerrados ni por ADR aceptados. La tabla de sprints de más abajo sigue describiendo el contenido de la beta; el orden de trabajo lo manda la ruta demo.
+Tres revisiones externas coincidieron: hay que dejar de ampliar la arquitectura y demostrar el producto. El [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado) ordena el trabajo en dos carriles. **Regla de triage: un trabajo entra en la ruta demo solo si bloquea la demo.** El avance se mide por lo que una persona puede hacer, no por sprints cerrados ni por ADR aceptados. La tabla de sprints de más abajo sigue describiendo el contenido de la beta; el orden de trabajo lo manda la ruta demo.
 
 ### Ruta demo (vertical, en orden estricto)
 
@@ -51,7 +51,7 @@ Cada tarea dice antes de qué se cierra. Ninguna bloquea M1 salvo que la tabla d
 | Informe de fallos local ([#162](https://github.com/ligarius/nuxai/issues/162)) | Antes de la beta |
 | Análisis legal: CRA, AI Act, oferta de fuentes GPL, marca Ubuntu ([#163](https://github.com/ligarius/nuxai/issues/163)) | Antes de la beta pública (y antes de S28) |
 | Hardware real de 4 GB sin GPU ([#52](https://github.com/ligarius/nuxai/issues/52)) | Antes de declarar M1 validado fuera de la VM |
-| TPM2 + PIN ([#154](https://github.com/ligarius/nuxai/issues/154)), proxy de egreso único (ADR 0027), multiusuario (ADR 0023) | Después de la beta (ADR 0029, propuesto) |
+| TPM2 + PIN ([#154](https://github.com/ligarius/nuxai/issues/154)), proxy de egreso único (ADR 0027), multiusuario (ADR 0023) | Después de la beta (ADR 0029, aceptado) |
 
 Fuera de M1–M4: agentes, MCP, servicio de memoria, Hub, motores extra, multiusuario, proxy de egreso único y cifrado propio por archivo.
 

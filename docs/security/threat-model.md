@@ -83,9 +83,9 @@ Aceptadas; todavía no implementadas. Cada una baja un riesgo concreto:
 | [0027](../decisions/0027-egreso-supervisado.md) | Cada servicio con red propia multiplica los caminos de fuga | Un solo proxy de egreso con lista de destinos; los demás servicios sin red | S6 |
 | [0028](../decisions/0028-arranque-medido-y-sellado-tpm.md) | Un initrd o cargador manipulado captura la frase de LUKS2 | Desbloqueo con TPM2 + PIN sellado a las mediciones del arranque (#154) | S18 |
 
-## Ruta demo y egreso por nombre (ADR 0029, propuesto)
+## Ruta demo y egreso por nombre (ADR 0029, aceptado)
 
-Si se acepta el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), la beta llega sin el proxy de egreso único del [ADR 0027](../decisions/0027-egreso-supervisado.md) y sin aislamiento entre cuentas del [ADR 0023](../decisions/0023-multiusuario-local.md):
+Con el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado), la beta llega sin el proxy de egreso único del [ADR 0027](../decisions/0027-egreso-supervisado.md) y sin aislamiento entre cuentas del [ADR 0023](../decisions/0023-multiusuario-local.md):
 
 | Límite aceptado | Riesgo | Control compensatorio |
 |---|---|---|

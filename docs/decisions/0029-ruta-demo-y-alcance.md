@@ -1,6 +1,6 @@
 # ADR 0029: Ruta demo (M1–M4) antes que más arquitectura, y beta monousuario
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-16, Liga)
 - Fecha: 2026-12-16
 - Issue: #176
 - Ajusta: [ADR 0012](0012-alcance-de-la-beta.md) (orden de trabajo), [ADR 0023](0023-multiusuario-local.md) (cuándo), [ADR 0027](0027-egreso-supervisado.md) (cuándo)

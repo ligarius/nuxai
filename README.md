@@ -43,7 +43,7 @@ Este es el alcance de la beta ([especificación maestra](docs/product/especifica
 
 Después de la beta (fase 6) llegan otros motores (Ollama, vLLM, LocalAI), el Hub de herramientas, HIP/ROCm y el driver NVIDIA propietario, y agentes que también pueden escribir y ejecutar, siempre con permisos por herramienta y confirmación.
 
-Primero viene una **ruta demo** en cuatro hitos que se pueden comprobar: M1 instalar y conversar sin red, M2 dictado y lectura, M3 documentos con referencias y M4 actualización, recuperación y nube opcional ([roadmap](docs/roadmap/README.md), [ADR 0029](docs/decisions/0029-ruta-demo-y-alcance.md), propuesto). Si se acepta, la beta queda así de explícita:
+Primero viene una **ruta demo** en cuatro hitos que se pueden comprobar: M1 instalar y conversar sin red, M2 dictado y lectura, M3 documentos con referencias y M4 actualización, recuperación y nube opcional ([roadmap](docs/roadmap/README.md), [ADR 0029](docs/decisions/0029-ruta-demo-y-alcance.md), aceptado). La beta queda así de explícita:
 
 - **Una sola persona por equipo.** Varias cuentas aisladas entre sí llegan después de la beta.
 - **Tus documentos indexados y la memoria se protegen con el cifrado del disco (LUKS2)**, no con una segunda capa propia. El sistema te lo avisa la primera vez.
@@ -129,7 +129,7 @@ Lo que ya existe en `main`:
 - Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en VMs de 4 y 8 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128) y [PR #133](https://github.com/ligarius/nuxai/pull/133), con las cifras medidas).
 - Controles en el CI: coherencia de los ADR (ningún documento cita uno reemplazado), `cargo audit`, lista de dependencias aprobadas del gateway y pruebas adversariales de sus filtros.
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0028. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) está propuesto.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0029. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) está aceptado.
 
 Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 

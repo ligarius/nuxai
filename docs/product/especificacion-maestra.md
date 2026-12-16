@@ -245,7 +245,7 @@ El MVP demuestra que la IA funciona como parte real del sistema operativo; no se
 
 **Fuera del MVP:** generación de imágenes y video, marketplace de agentes, sincronización multidispositivo, cuenta de usuario propia, administración empresarial avanzada, ARM64 y agentes autónomos de larga duración.
 
-**Ruta demo y declaraciones de alcance (2026-12-16, [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), propuesto).** El trabajo se ordena en hitos que una persona puede comprobar: M1 instalar y conversar sin red, M2 dictado y lectura, M3 documentos con referencias, M4 actualización, recuperación y nube opcional (detalle en el [roadmap](../roadmap/README.md)). Mientras el ADR 0029 esté propuesto, manda lo que dicen los ADR aceptados; si Liga lo acepta, rigen estas declaraciones:
+**Ruta demo y declaraciones de alcance (2026-12-16, [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), aceptado).** El trabajo se ordena en hitos que una persona puede comprobar: M1 instalar y conversar sin red, M2 dictado y lectura, M3 documentos con referencias, M4 actualización, recuperación y nube opcional (detalle en el [roadmap](../roadmap/README.md)). Rigen estas declaraciones:
 
 - **La beta es monousuario.** Una sola cuenta de persona por equipo; el aislamiento entre cuentas del [ADR 0023](../decisions/0023-multiusuario-local.md) llega después de la beta.
 - **Sin cifrado propio de índice ni memoria.** Se protegen con LUKS2 y los permisos de la cuenta ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), y la interfaz lo avisa la primera vez que se indexa o se guarda algo.
@@ -341,7 +341,7 @@ Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están 
 | 15 | Telemetría y privacidad | Ninguna ([estándar de ingeniería](../../CLAUDE.md)); nube solo con permiso explícito y aviso ([ADR 0014](../decisions/0014-politica-de-red-y-modo-offline.md)) |
 | 16 | Precios de los planes | Después de validar el producto |
 | 17 | Decisiones de la revisión externa | Varias cuentas por equipo ([ADR 0023](../decisions/0023-multiusuario-local.md)), voz y OCR por el gateway ([ADR 0024](../decisions/0024-pipeline-de-voz.md)), admisión y prioridades ([ADR 0025](../decisions/0025-control-de-admision-y-qos.md)), cifrado en reposo ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), egreso supervisado ([ADR 0027](../decisions/0027-egreso-supervisado.md)), arranque medido con TPM ([ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md)); aceptadas el 2026-12-15 |
-| 18 | Orden de trabajo y alcance de la demo | Ruta demo M1–M4 antes que más arquitectura; beta monousuario; proxy de egreso único después de la beta ([ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), propuesto) |
+| 18 | Orden de trabajo y alcance de la demo | Ruta demo M1–M4 antes que más arquitectura; beta monousuario; proxy de egreso único después de la beta ([ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), aceptado) |
 
 ## 21. Criterios de la primera beta
 
