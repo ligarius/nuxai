@@ -18,6 +18,11 @@ Datos:
               parecido a estructuras de datos con mucho relleno).
 
 Uso: presion-memoria.py <aleatorios|mixtos> [tope_mib=6144] [limite_s=900]
+Variables (para comparar mecanismos de OOM, #137):
+  NUXAI_HIJO_ADJ     oom_score_adj del proceso que reserva (1000: él es la
+                     víctima, como el motor; 0: una app cualquiera).
+  NUXAI_RESERVA_MIB  guardia "agotada" en MiB (128; 0 la desactiva).
+  NUXAI_PSI_MAX      guardia "presion", PSI full avg10 en % (25).
 Salida final:
   NUXAI-PRESION datos=... reservado_mib=... segundos=... fin=<oom|agotada|presion|tope|tiempo>
                 swap_max_kib=... zram_orig_mib=... zram_comp_mib=...
@@ -35,8 +40,9 @@ VIGILADOS = ("labwc", "lxqt-panel", "sddm")
 # Guardia: se para si quedan menos de RESERVA_KIB entre RAM disponible y
 # swap libre, o si PSI "full avg10" (porcentaje de tiempo en que todas las
 # tareas esperaban memoria) pasa de PSI_MAX.
-RESERVA_KIB = 128 * 1024
-PSI_MAX = 25.0
+RESERVA_KIB = int(os.environ.get("NUXAI_RESERVA_MIB", "128")) * 1024
+PSI_MAX = float(os.environ.get("NUXAI_PSI_MAX", "25"))
+HIJO_ADJ = int(os.environ.get("NUXAI_HIJO_ADJ", "1000"))
 SALIDA_GUARDIA = {3: "agotada", 4: "presion"}
 
 
@@ -68,7 +74,7 @@ def psi_full_avg10(ruta="/proc/pressure/memory"):
 
 def motivo_parada(disponible_kib, swap_libre_kib, psi):
     """Por qué parar de reservar ("agotada", "presion") o None para seguir."""
-    if disponible_kib < RESERVA_KIB and swap_libre_kib < RESERVA_KIB:
+    if RESERVA_KIB > 0 and disponible_kib < RESERVA_KIB and swap_libre_kib < RESERVA_KIB:
         return "agotada"
     if psi is not None and psi > PSI_MAX:
         return "presion"
@@ -93,8 +99,8 @@ def oom_score_adj(valor):
 
 def hijo(datos, tope_mib):
     """Reserva bloques y escribe en la salida estándar cuántos MiB lleva."""
-    # Como el motor de IA según el ADR 0018: el primero en morir.
-    oom_score_adj(1000)
+    # Por defecto, como el motor de IA según el ADR 0018: el primero en morir.
+    oom_score_adj(HIJO_ADJ)
     if datos == "aleatorios":
         def bloque():
             return bytearray(os.urandom(BLOQUE))
