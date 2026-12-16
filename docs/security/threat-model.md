@@ -20,6 +20,7 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 - Atacante en la cadena de suministro (dependencias, CI, cuentas de mantenedores)
 - Modelos o pesos manipulados
 - Firmware, drivers o bibliotecas de GPU vulnerables o manipulados
+- Otra cuenta local del mismo equipo ([ADR 0023](../decisions/0023-multiusuario-local.md))
 
 ## Superficies de ataque
 
@@ -69,6 +70,18 @@ Ver la [sección 11 de la especificación maestra](../product/especificacion-mae
 | Rollback probado antes de la ISO | Una actualización rota sin vuelta atrás deja el equipo inservible (sistema no inmutable, ADR 0003) | Prueba de rollback en QEMU (#54) en la puerta de la fase 0 |
 | Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
 | Agentes de solo lectura en la beta y CPU + Vulkan (ADR 0016) | Sin escritura ni ejecución de agentes en la beta; sin drivers NVIDIA propietarios ni ROCm en la base de confianza de la beta | La puerta de la fase 3 se aplica a herramientas de lectura; escritura, ejecución, NVIDIA y ROCm se analizan al entrar en la fase 6 |
+
+## Decisiones de la revisión externa (2026-12-15)
+
+Aceptadas; todavía no implementadas. Cada una baja un riesgo concreto:
+
+| ADR | Riesgo | Control decidido | Sprint |
+|---|---|---|---|
+| [0023](../decisions/0023-multiusuario-local.md) | Hoy el token del gateway es una identidad compartida por el grupo `nuxai`; una cuenta podría leer lo que otra indexó | Identidad por `SO_PEERCRED`, datos de IA en el `$HOME` de cada cuenta, el motor no mezcla contexto entre cuentas | Antes del S12 |
+| [0025](../decisions/0025-control-de-admision-y-qos.md) | Una app puede saturar el único motor y dejar sin dictado al resto | Cola acotada por prioridad y `429` | S6 |
+| [0026](../decisions/0026-cifrado-en-reposo.md) | Índice, memoria e historial legibles con el equipo robado o desde la swap | Raíz y `/home` en LUKS2 (`/boot` sin cifrar), datos por cuenta y swap solo en zram | S12–S13 |
+| [0027](../decisions/0027-egreso-supervisado.md) | Cada servicio con red propia multiplica los caminos de fuga | Un solo proxy de egreso con lista de destinos; los demás servicios sin red | S6 |
+| [0028](../decisions/0028-arranque-medido-y-sellado-tpm.md) | Un initrd o cargador manipulado captura la frase de LUKS2 | Desbloqueo con TPM2 + PIN sellado a las mediciones del arranque (#154) | S18 |
 
 ## Salida del modelo hacia la interfaz (revisión externa 1.3)
 
