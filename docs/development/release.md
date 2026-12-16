@@ -12,11 +12,11 @@ Una carpeta de release tiene la ISO, su `.manifest` y su SBOM (`.spdx.json`), ta
 2. Lanzar el workflow **Release (borrador)** (`.github/workflows/release.yml`) con la etiqueta (por ejemplo `v0.1.0-m1`) y ese ID. El workflow comprueba que la ejecución es de `main` y terminó bien, baja la ISO, corre `scripts/release/preparar.sh` (una sola ISO, su suma, su `.manifest` y su SBOM JSON) y crea una release **en borrador** con la ISO, el `.manifest`, el SBOM y `SHA256SUMS`. No firma.
 3. El artefacto de la ISO dura 7 días: preparar el borrador dentro de ese plazo.
 
-## Firmar (mantenedora, con el token conectado)
+## Firmar (mantenedora)
 
 ```sh
 # 1. Bajar del borrador la ISO, el .manifest y el .spdx.json a carpeta-release/.
-# 2. Firmar: gpg pide el PIN del token.
+# 2. Firmar: gpg pide el PIN del token o, con la llave en software (ADR 0030), la frase de paso.
 NUXAI_LLAVE=<huella-de-la-llave> scripts/release/firmar.sh carpeta-release/
 # 3. Comprobar antes de publicar.
 scripts/release/verificar.sh carpeta-release/ distro/keys/nuxai-release.asc
@@ -50,7 +50,28 @@ sha256sum --check SHA256SUMS
 
 Estructura (primaria fuera de línea, subllave de firma en el token), respaldo, calendario y qué hacer si se pierde o se compromete: [custodia-llave.md](../security/custodia-llave.md). Se sigue antes de la primera release firmada.
 
-Herramienta elegida: OpenPGP (ADR 0017, aceptado el 2026-12-11). Pendiente: Liga crea la llave en su token y publica la parte pública en `distro/keys/nuxai-release.asc`.
+Herramienta elegida: OpenPGP (ADR 0017, aceptado el 2026-12-11). Mientras no haya token, la llave vive en software en el equipo de la mantenedora ([ADR 0030](../decisions/0030-llave-de-firma-en-software.md), propuesto).
+
+Llave pública: [`distro/keys/nuxai-release.asc`](../../distro/keys/nuxai-release.asc).
+
+| | Huella | Tipo | Uso | Caducidad |
+|---|---|---|---|---|
+| Primaria | `41D393221D67BFBE202438B2D261D00C0660A4AE` | ed25519 | Solo certificar | Sin caducidad |
+| Subllave | `02E44024F4732F617FA7AA659156FCB19A76BF74` | ed25519 | Firmar releases | 2028-12-15 |
+
+Identidad: `Nuxai Release <8144194+ligarius@users.noreply.github.com>`. Quien verifica compara la huella primaria con la de esta tabla (`gpg --show-keys nuxai-release.asc`) antes de confiar en la llave. `tests/unit/llave-publicada.sh` comprueba en el CI que el archivo y esta tabla coinciden.
+
+### Firmar desde Windows
+
+La mantenedora firma en Windows con el GnuPG 2.4.5 que trae Git for Windows. Los scripts son de bash: se corren en **Git Bash**, que trae `bash`, `sha256sum` y ese `gpg`.
+
+```sh
+cd /c/Users/<usuario>/nuxai            # el clon del repositorio
+NUXAI_LLAVE=02E44024F4732F617FA7AA659156FCB19A76BF74! scripts/release/firmar.sh /c/Users/<usuario>/Downloads/release-v0.1.0-m1
+scripts/release/verificar.sh /c/Users/<usuario>/Downloads/release-v0.1.0-m1 distro/keys/nuxai-release.asc
+```
+
+El `!` al final de la huella obliga a gpg a usar esa subllave. gpg pide la frase de paso en una ventana (pinentry de Git for Windows). Si `verificar.sh` no dice `Good signature` y `OK` para los tres archivos, no se publica.
 
 ## Prueba
 
