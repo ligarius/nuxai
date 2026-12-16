@@ -4,6 +4,8 @@
 
 **Un Linux donde la IA es parte del sistema, no una app más.** Local primero, sin telemetría, pensado para el equipo que ya tienes.
 
+El corazón de Nuxai es el **AI Core**: un servicio de IA local (gateway, motor bajo demanda y modelos verificados) que cualquier aplicación usa por una API local. La distro Nuxai es la forma completa y de referencia de usarlo; después de la primera release, el AI Core también se podrá instalar en un Ubuntu 26.04 sin reinstalar el sistema ([ADR 0031](docs/decisions/0031-plataforma-primero.md), [#190](https://github.com/ligarius/nuxai/issues/190)).
+
 [![Licencia GPL-3.0-only](https://img.shields.io/badge/licencia-GPL--3.0--only-2DD4BF)](LICENSE)
 ![Estado: pre-alfa](https://img.shields.io/badge/estado-pre--alfa-orange)
 ![Base: Ubuntu 26.04 LTS](https://img.shields.io/badge/base-Ubuntu%2026.04%20LTS-E95420)
@@ -105,6 +107,17 @@ Modelo de amenazas en [docs/security/threat-model.md](docs/security/threat-model
 
 ## Dónde estamos
 
+El orden de trabajo lo manda la **ruta demo** ([ADR 0029](docs/decisions/0029-ruta-demo-y-alcance.md)): cada hito es algo que una persona puede comprobar, y el siguiente no empieza hasta publicar el anterior.
+
+| Hito | Qué se podrá hacer | Estado |
+| --- | --- | --- |
+| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: llave de firma creada, primera release firmada en preparación, admisión del gateway, gate de escritorio y arranque en frío en revisión |
+| M2 | Dictar y escuchar respuestas en voz alta, todo local | Pendiente |
+| M3 | Preguntar por tus documentos y recibir respuestas con referencias | Pendiente |
+| M4 | Actualizar con vuelta atrás probada, nube opcional con tu clave y arranque dual | Pendiente |
+
+La tabla de fases de abajo describe el contenido completo de la beta por sprints.
+
 El plan son 20 sprints de dos semanas hasta la beta pública. Es una estimación, no una fecha comprometida. Detalle en el [roadmap](docs/roadmap/README.md) y en los [hitos](https://github.com/ligarius/nuxai/milestones).
 
 | Fase | Sprints | Contenido | Estado |
@@ -131,7 +144,7 @@ Lo que ya existe en `main`:
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
 - Las decisiones de arquitectura escritas como ADR, del 0001 al 0029 y el 0031. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados.
 
-Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
+Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release (la primera, firmada, está en preparación; cómo verificarla en [release.md](docs/development/release.md)) y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
 ## Probarlo hoy
 
