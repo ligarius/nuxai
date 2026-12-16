@@ -79,7 +79,7 @@ Aceptadas; todavía no implementadas. Cada una baja un riesgo concreto:
 |---|---|---|---|
 | [0023](../decisions/0023-multiusuario-local.md) | Hoy el token del gateway es una identidad compartida por el grupo `nuxai`; una cuenta podría leer lo que otra indexó | Identidad por `SO_PEERCRED`, datos de IA en el `$HOME` de cada cuenta, el motor no mezcla contexto entre cuentas | Antes del S12 |
 | [0025](../decisions/0025-control-de-admision-y-qos.md) | Una app puede saturar el único motor y dejar sin dictado al resto | Cola acotada por prioridad y `429` | S6 |
-| [0026](../decisions/0026-cifrado-en-reposo.md) | Índice, memoria e historial legibles con el equipo robado o desde la swap | LUKS2 en todo el disco, datos por cuenta y swap solo en zram | S12–S13 |
+| [0026](../decisions/0026-cifrado-en-reposo.md) | Índice, memoria e historial legibles con el equipo robado o desde la swap | Raíz y `/home` en LUKS2 (`/boot` sin cifrar), datos por cuenta y swap solo en zram | S12–S13 |
 | [0027](../decisions/0027-egreso-supervisado.md) | Cada servicio con red propia multiplica los caminos de fuga | Un solo proxy de egreso con lista de destinos; los demás servicios sin red | S6 |
 | [0028](../decisions/0028-arranque-medido-y-sellado-tpm.md) | Un initrd o cargador manipulado captura la frase de LUKS2 | Desbloqueo con TPM2 + PIN sellado a las mediciones del arranque (#154) | S18 |
 
