@@ -343,10 +343,7 @@ Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están 
 | 17 | Decisiones de la revisión externa | Varias cuentas por equipo ([ADR 0023](../decisions/0023-multiusuario-local.md)), voz y OCR por el gateway ([ADR 0024](../decisions/0024-pipeline-de-voz.md)), admisión y prioridades ([ADR 0025](../decisions/0025-control-de-admision-y-qos.md)), cifrado en reposo ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)), egreso supervisado ([ADR 0027](../decisions/0027-egreso-supervisado.md)), arranque medido con TPM ([ADR 0028](../decisions/0028-arranque-medido-y-sellado-tpm.md)); aceptadas el 2026-12-15 |
 | 18 | Orden de trabajo y alcance de la demo | Ruta demo M1–M4 antes que más arquitectura; beta monousuario; proxy de egreso único después de la beta ([ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), aceptado) |
 | 19 | Qué es Nuxai | Plataforma primero: el AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; paquete para Ubuntu 26.04 después de M1 ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado) |
-<<<<<<< HEAD
 | 20 | RAM de referencia de la beta | 8 GB sin GPU: presupuestos, niveles de recomendación y voz se miden en la VM de 8 GB; la VM de 4 GB del CI es informativa; modelo por defecto candidato Qwen3.5 4B Q4_K_M, por medición ([ADR 0032](../decisions/0032-beta-con-8-gb.md), propuesto) |
-=======
->>>>>>> origin/main
 
 ## 21. Criterios de la primera beta
 
