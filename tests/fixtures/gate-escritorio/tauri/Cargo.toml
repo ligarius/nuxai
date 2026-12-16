@@ -1,0 +1,20 @@
+# App Tauri 2 mínima con la misma interfaz de chat que ../qml para el gate de
+# escritorio (#138). Solo para medir: no es AI Desktop ni entra en la ISO.
+# Fuera del workspace del repo a propósito (dependencias propias, ver el PR).
+[package]
+name = "nuxai-gate-tauri"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", default-features = false }
+
+[dependencies]
+tauri = { version = "=2.13.1", default-features = false, features = ["wry", "common-controls-v6", "compression"] }
+
+[profile.release]
+strip = true
