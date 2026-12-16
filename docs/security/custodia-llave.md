@@ -19,7 +19,7 @@ En un equipo sin red (por ejemplo una sesión live sin conexión), con `GNUPGHOM
 ```sh
 export GNUPGHOME="$(mktemp -d)"
 gpg --quick-gen-key "Nuxai Release <correo-del-proyecto>" ed25519 cert never
-huella="$(gpg --with-colons --list-keys | awk -F: '/^fpr/ { print $10; exit }')"
+huella="$(gpg --with-colons --list-keys "Nuxai Release" | awk -F: '/^fpr/ { print $10; exit }')"   # solo la llave de Nuxai, aunque haya otras
 gpg --quick-add-key "$huella" ed25519 sign 2y
 ```
 
@@ -40,7 +40,7 @@ Mientras no haya token, el [ADR 0030](../decisions/0030-llave-de-firma-en-softwa
 
 ```sh
 gpg --quick-gen-key "Nuxai Release <correo-del-proyecto>" ed25519 cert never   # pide la frase de paso
-huella="$(gpg --with-colons --list-keys | awk -F: '/^fpr/ { print $10; exit }')"
+huella="$(gpg --with-colons --list-keys "Nuxai Release" | awk -F: '/^fpr/ { print $10; exit }')"   # solo la llave de Nuxai, aunque haya otras
 gpg --quick-add-key "$huella" ed25519 sign 2y
 gpg --armor --export "$huella" > nuxai-release.asc        # pública: va a distro/keys/ en un PR
 gpg --armor --export-secret-keys "$huella" > nuxai-privada.asc
