@@ -12,9 +12,15 @@
 #   2. hay un solo llama-server, se mide su PSS y la RAM disponible;
 #   3. el escritorio sigue vivo (labwc y lxqt-panel);
 #   4. tras la inactividad el motor se detiene.
+# El primer token es siempre en frío: el modelo se copia antes de reiniciar y
+# no se lee hasta la primera petición; además se sueltan las cachés de página
+# justo antes. Con NUXAI_LECTURA_MBS el disco del sistema (donde queda el
+# modelo) se limita a esos MB/s de lectura con throttling.bps-read de QEMU,
+# para simular un HDD, eMMC o USB lento (#158).
 #
 # Uso: NUXAI_MODELO_GGUF=ruta/Qwen3.5-2B-Q4_K_M.gguf tests/integration/conversar-vm.sh [bios|sb]
-# Variables: NUXAI_RAM_MB (4096), NUXAI_CPUS (2), NUXAI_TIMEOUT (1800 s por espera).
+# Variables: NUXAI_RAM_MB (4096), NUXAI_CPUS (2), NUXAI_TIMEOUT (1800 s por espera),
+#   NUXAI_LECTURA_MBS (sin límite; MB/s de lectura del disco del sistema).
 # Resultado: out/conversar/resultado.txt con las líneas NUXAI-CONVERSAR y NUXAI-MOTOR.
 set -euo pipefail
 
@@ -52,6 +58,12 @@ cp --reflink=auto "$modelo" "$trabajo/modelo.raw"
 truncate -s $(((tamano + 511) / 512 * 512)) "$trabajo/modelo.raw"
 log="$trabajo/serie.log"
 : >"$log"
+lectura="${NUXAI_LECTURA_MBS:-}"
+limite_disco=""
+if [ -n "$lectura" ]; then
+  case "$lectura" in *[!0-9]* | 0) echo "NUXAI_LECTURA_MBS debe ser un entero positivo" >&2; exit 2 ;; esac
+  limite_disco=",throttling.bps-read=$((lectura * 1000 * 1000))"
+fi
 
 maquina=q35
 firmware=()
@@ -84,7 +96,7 @@ fi
 # Sin -nic: QEMU no crea ninguna tarjeta de red (-nic none).
 qemu-system-x86_64 -machine "$maquina" "${acel[@]}" "${firmware[@]}" "${tpm[@]}" \
   -m "${NUXAI_RAM_MB:-4096}" -smp "${NUXAI_CPUS:-2}" \
-  -drive "file=$disco,if=virtio,format=qcow2" \
+  -drive "file=$disco,if=virtio,format=qcow2$limite_disco" \
   -drive "file=$trabajo/modelo.raw,if=virtio,format=raw,readonly=on" -boot c \
   -vga std -display none -nic none \
   -chardev "socket,id=s0,path=$trabajo/serie.sock,server=on,wait=off,logfile=$log" \
@@ -215,6 +227,9 @@ if orden("id -nG | tr \" \" \"\\n\" | grep -qx nuxai", 60) != 0:
     fallo(f"{usuario} no está en el grupo nuxai")
 if orden("pgrep -x llama-server >/dev/null", 60) == 0:
     fallo("llama-server corre antes de la primera petición")
+# Primer token en frío: nada del modelo en la caché de página.
+if sudo("sync && echo 3 > /proc/sys/vm/drop_caches", 120) != 0:
+    fallo("no se pudieron soltar las cachés de página")
 
 enviar("/usr/local/bin/conversar-cliente.py --timeout 900")
 m = esperar(r"NUXAI-CONVERSAR ([^\r\n]+)", 1200)
@@ -246,6 +261,7 @@ if parado != "si":
     fallo("el motor no se detuvo tras la inactividad")
 resultado.close()
 PY
-# Cada línea dice con cuánta RAM se midió (4 y 8 GB en el CI, #131).
-sed -i -E "s/^(NUXAI-CONVERSAR|NUXAI-MOTOR) /\1 ram_mb=${NUXAI_RAM_MB:-4096} /" "$trabajo/resultado.txt"
+# Cada línea dice con cuánta RAM se midió (4 y 8 GB en el CI, #131)
+# y con qué límite de lectura del disco (#158).
+sed -i -E "s/^(NUXAI-CONVERSAR|NUXAI-MOTOR) /\1 ram_mb=${NUXAI_RAM_MB:-4096} lectura_mbs=${lectura:-sin-limite} /" "$trabajo/resultado.txt"
 echo "Resultado en $trabajo/resultado.txt"
