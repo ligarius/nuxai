@@ -306,10 +306,13 @@ async fn run_chat(
     tx: &mpsc::Sender<EngineEvent>,
     loading: &Arc<AtomicUsize>,
 ) -> Result<(), String> {
-    let body = json!({
+    let mut body = json!({
         "messages": build_messages(request),
         "stream": true,
     });
+    if let Some(n) = request.max_tokens {
+        body["max_tokens"] = json!(n);
+    }
     // Mientras el motor carga el modelo responde 503: se espera y se informa
     // el estado `cargando` (ADR 0019) en lugar de fallar.
     let started = Instant::now();
@@ -397,6 +400,7 @@ mod tests {
             model: "m".into(),
             messages,
             documents,
+            max_tokens: None,
         }
     }
 
