@@ -10,8 +10,11 @@ Tres revisiones externas coincidieron: hay que dejar de ampliar la arquitectura 
 
 Dirección del producto ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado): **plataforma primero**. El AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; cada hito se demuestra primero en la ISO. Tras publicar M1, el AI Core se empaqueta para Ubuntu 26.04 ([#190](https://github.com/ligarius/nuxai/issues/190)).
 
+<<<<<<< HEAD
 RAM de referencia ([ADR 0032](../decisions/0032-beta-con-8-gb.md), propuesto): **la beta pide 8 GB como mínimo**, sin GPU. Presupuestos, voz y recomendación se miden en la VM de 8 GB; la VM de 4 GB sigue en el CI como prueba informativa que no bloquea, para ver qué se rompe antes de la edición lite, que llega después de la beta.
 
+=======
+>>>>>>> origin/main
 ### Ruta demo (vertical, en orden estricto)
 
 Un hito se declara cumplido solo cuando sus criterios están medidos y los comandos con su salida están publicados en `docs/`. M2 no empieza antes de que M1 esté publicado, y así con los demás.
