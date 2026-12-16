@@ -171,17 +171,21 @@ jobs:
           path: out/modelos-4b
           key: modelo-qwen3.5-4b-q4km-00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
 
+      # Se descarga a un .part y solo se renombra si la suma coincide; la caché
+      # se guarda solo si este paso salió bien (no un archivo a medias).
       - name: Descargar el modelo candidato (Qwen3.5 4B)
+        id: descarga-4b
         if: steps.cache-modelo-4b.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
           mkdir -p out/modelos-4b
-          curl -fsSL --retry 3 -o out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf \
+          curl -fsSL --retry 3 -o out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf.part \
             https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf
-          echo "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4  out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf" | sha256sum -c -
+          echo "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4  out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf.part" | sha256sum -c -
+          mv out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf.part out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf
 
       - name: Guardar el modelo candidato (Qwen3.5 4B)
-        if: steps.cache-modelo-4b.outputs.cache-hit != 'true' && hashFiles('out/modelos-4b/Qwen3.5-4B-Q4_K_M.gguf') != ''
+        if: steps.cache-modelo-4b.outputs.cache-hit != 'true' && steps.descarga-4b.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
