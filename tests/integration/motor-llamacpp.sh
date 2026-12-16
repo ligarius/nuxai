@@ -42,7 +42,9 @@ DOCKERFILE
   d=$(mktemp -d)
   python3 -I /repo/tests/fixtures/gguf-minimo.py "$d/minimo.gguf"
 
-  llama-server -m "$d/minimo.gguf" --host "$d/motor.sock" --no-webui -c 2048 >"$d/motor.log" 2>&1 &
+  # --temp 0: muestreo greedy. Con la temperatura por defecto el GGUF mínimo
+  # a veces empieza por </s> o por un byte de control y el texto sale vacío.
+  llama-server -m "$d/minimo.gguf" --host "$d/motor.sock" --no-webui -c 2048 --temp 0 >"$d/motor.log" 2>&1 &
   for _ in $(seq 100); do
     curl -sf --unix-socket "$d/motor.sock" http://motor/health >/dev/null 2>&1 && break
     sleep 0.1
