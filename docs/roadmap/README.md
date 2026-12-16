@@ -8,6 +8,8 @@ Esta revisión (2026-12-10, #47) mete la capa de cómputo en la fase 0, adelanta
 
 Tres revisiones externas coincidieron: hay que dejar de ampliar la arquitectura y demostrar el producto. El [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado) ordena el trabajo en dos carriles. **Regla de triage: un trabajo entra en la ruta demo solo si bloquea la demo.** El avance se mide por lo que una persona puede hacer, no por sprints cerrados ni por ADR aceptados. La tabla de sprints de más abajo sigue describiendo el contenido de la beta; el orden de trabajo lo manda la ruta demo.
 
+Dirección del producto ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado): **plataforma primero**. El AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; cada hito se demuestra primero en la ISO. Tras publicar M1, el AI Core se empaqueta para Ubuntu 26.04 ([#190](https://github.com/ligarius/nuxai/issues/190)).
+
 ### Ruta demo (vertical, en orden estricto)
 
 Un hito se declara cumplido solo cuando sus criterios están medidos y los comandos con su salida están publicados en `docs/`. M2 no empieza antes de que M1 esté publicado, y así con los demás.
