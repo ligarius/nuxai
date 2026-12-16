@@ -12,7 +12,7 @@ El corazón de Nuxai es el **AI Core**: un servicio de IA local (gateway, motor 
 [![CI](https://github.com/ligarius/nuxai/actions/workflows/ci.yml/badge.svg)](https://github.com/ligarius/nuxai/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
-> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en VMs de 4 y 8 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
+> **Nuxai está en pre-alfa.** Hoy existen el escritorio base (Ubuntu 26.04 + LXQt + labwc + Wayland), una ISO instalable que el CI construye y prueba en QEMU, publicada y firmada como [v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1), y el núcleo de la IA local: el AI Gateway y el motor llama.cpp bajo demanda dentro de la ISO, con los que se conversa sin red en VMs de 4 y 8 GB. **Todavía no hay interfaz de IA**: el asistente gráfico llega en el Sprint 9 y la beta pública está planificada para el Sprint 19. Este README describe hacia dónde vamos y marca con claridad qué existe y qué no.
 
 ![Escritorio Noche de Nuxai con el gestor de archivos y una terminal abiertos](docs/img/escritorio-noche.png)
 
@@ -111,7 +111,7 @@ El orden de trabajo lo manda la **ruta demo** ([ADR 0029](docs/decisions/0029-ru
 
 | Hito | Qué se podrá hacer | Estado |
 | --- | --- | --- |
-| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: llave de firma creada, primera release firmada en preparación, admisión del gateway, gate de escritorio y arranque en frío en revisión |
+| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: primera release firmada publicada ([v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1)); falta que otra persona la verifique. Admisión del gateway, gate de escritorio y arranque en frío en revisión |
 | M2 | Dictar y escuchar respuestas en voz alta, todo local | Pendiente |
 | M3 | Preguntar por tus documentos y recibir respuestas con referencias | Pendiente |
 | M4 | Actualizar con vuelta atrás probada, nube opcional con tu clave y arranque dual | Pendiente |
@@ -144,9 +144,21 @@ Lo que ya existe en `main`:
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
 - Las decisiones de arquitectura escritas como ADR, del 0001 al 0032. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados; el 0032 (beta con 8 GB como mínimo y edición lite de 4 GB después) también está aceptado; el 0030 (llave de firma en software hasta tener un token) está propuesto.
 
-Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release (la primera, firmada, está en preparación; cómo verificarla en [release.md](docs/development/release.md)) y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
+Lo que todavía no hay: interfaz de IA, proveedor cloud y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
 ## Probarlo hoy
+
+### Descargar y verificar la primera release
+
+La [v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1) trae la ISO, su lista de paquetes (`.manifest`), el SBOM (`.spdx.json`), `SHA256SUMS` y su firma `SHA256SUMS.gpg`, hecha con la llave de [`distro/keys/nuxai-release.asc`](distro/keys/nuxai-release.asc) (huella `41D3 9322 1D67 BFBE 2024  38B2 D261 D00C 0660 A4AE`). Es una ISO de la ruta demo, para probar en una VM o en un equipo de pruebas, no para el uso diario. Con los cinco archivos en una carpeta y un clon de este repositorio:
+
+```sh
+scripts/release/verificar.sh <carpeta> distro/keys/nuxai-release.asc
+```
+
+Tiene que decir `OK: firma válida y sumas correctas`. Está probado en Linux; en Git Bash para Windows, con la versión actual del script, solo con una simulación ([PR #198](https://github.com/ligarius/nuxai/pull/198)). El detalle está en [release.md](docs/development/release.md).
+
+### Escritorio en una VM de desarrollo
 
 Puedes levantar el escritorio en una máquina virtual. Hace falta un host Ubuntu 24.04 o 26.04 en x86-64; con KVM va mucho más rápido.
 
