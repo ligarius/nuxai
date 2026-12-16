@@ -234,6 +234,8 @@ jobs:
         run: tests/unit/firma.sh
       - name: Llave pública de releases publicada (huella y subllave vigente)
         run: tests/unit/llave-publicada.sh
+      - name: Preparar una carpeta de release (preparar.sh)
+        run: tests/unit/preparar-release.sh
 
   marca:
     name: Marca (logo y fondo)

@@ -1,0 +1,80 @@
+# Prepara una release en BORRADOR con la ISO ya construida y probada por el
+# workflow ISO en main (ADR 0017, #63). No firma: la mantenedora descarga la
+# carpeta, la firma con scripts/release/firmar.sh fuera del CI, sube
+# SHA256SUMS.gpg y publica. Todas las acciones van fijadas por SHA.
+name: Release (borrador)
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de la release (por ejemplo v0.1.0-m1)"
+        required: true
+      ejecucion_iso:
+        description: "ID de una ejecución correcta del workflow ISO sobre main"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  borrador:
+    name: Release en borrador
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ETIQUETA: ${{ inputs.etiqueta }}
+      EJECUCION: ${{ inputs.ejecucion_iso }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comprobar la etiqueta y la ejecución de la ISO
+        run: |
+          [[ "$ETIQUETA" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "Etiqueta no válida: $ETIQUETA"; exit 1; }
+          [[ "$EJECUCION" =~ ^[0-9]+$ ]] || { echo "ID de ejecución no válido"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$EJECUCION" \
+            --jq '"\(.name)|\(.head_branch)|\(.event)|\(.conclusion)|\(.head_sha)"' >run.txt
+          IFS='|' read -r nombre rama evento conclusion sha <run.txt
+          echo "ISO: $nombre rama=$rama evento=$evento conclusión=$conclusion commit=$sha"
+          [ "$nombre" = ISO ] || { echo "La ejecución no es del workflow ISO"; exit 1; }
+          [ "$rama" = main ] || { echo "La ejecución no es de main"; exit 1; }
+          [ "$evento" != pull_request ] || { echo "La ejecución viene de un PR"; exit 1; }
+          [ "$conclusion" = success ] || { echo "La ejecución no terminó bien"; exit 1; }
+          echo "SHA_ISO=$sha" >>"$GITHUB_ENV"
+          # Una etiqueta que ya existe apuntaría la release a otro commit:
+          # gh release create solo usa --target si la etiqueta es nueva.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ETIQUETA" >/dev/null 2>&1; then
+            echo "La etiqueta $ETIQUETA ya existe: usa una nueva"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$ETIQUETA" >/dev/null 2>&1; then
+            echo "Ya hay una release con la etiqueta $ETIQUETA"; exit 1
+          fi
+
+      - name: Bajar la ISO probada
+        run: gh run download "$EJECUCION" --repo "$GITHUB_REPOSITORY" --name nuxai-iso --dir release
+
+      - name: Comprobar la carpeta y escribir SHA256SUMS
+        run: scripts/release/preparar.sh release
+
+      - name: Crear la release en borrador
+        run: |
+          cat >notas.md <<NOTAS
+          Release en borrador, **sin firmar todavía**. Construida por el workflow ISO
+          (ejecución $EJECUCION, commit $SHA_ISO). Antes de publicarla, la mantenedora
+          la firma con \`scripts/release/firmar.sh\` y sube \`SHA256SUMS.gpg\`.
+
+          Verificar: \`scripts/release/verificar.sh carpeta/ distro/keys/nuxai-release.asc\`
+          (detalle en docs/development/release.md).
+          NOTAS
+          gh release create "$ETIQUETA" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$SHA_ISO" --title "Nuxai $ETIQUETA" --notes-file notas.md \
+            release/nuxai-*.iso release/nuxai-*.manifest release/nuxai-*.spdx.json release/SHA256SUMS
