@@ -10,6 +10,8 @@ Tres revisiones externas coincidieron: hay que dejar de ampliar la arquitectura 
 
 Dirección del producto ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado): **plataforma primero**. El AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; cada hito se demuestra primero en la ISO. Tras publicar M1, el AI Core se empaqueta para Ubuntu 26.04 ([#190](https://github.com/ligarius/nuxai/issues/190)).
 
+RAM de referencia ([ADR 0032](../decisions/0032-beta-con-8-gb.md), aceptado): **la beta pide 8 GB como mínimo**, sin GPU. Presupuestos, voz y recomendación se miden en la VM de 8 GB; la VM de 4 GB sigue en el CI como prueba informativa que no bloquea, para ver qué se rompe antes de la edición lite, que llega después de la beta.
+
 ### Ruta demo (vertical, en orden estricto)
 
 Un hito se declara cumplido solo cuando sus criterios están medidos y los comandos con su salida están publicados en `docs/`. M2 no empieza antes de que M1 esté publicado, y así con los demás.
@@ -17,7 +19,7 @@ Un hito se declara cumplido solo cuando sus criterios están medidos y los coman
 | Hito | Lo que una persona puede hacer | Trabajo que lo bloquea |
 | --- | --- | --- |
 | **M1** Instalar y conversar sin red | Descargar una ISO firmada, verificarla, instalarla en un disco limpio, instalar el modelo y conversar con él sin red desde un asistente mínimo con atajo de teclado | Release firmada ([#63](https://github.com/ligarius/nuxai/issues/63), `verificar.sh` probado por otra persona); instalador gráfico ([#93](https://github.com/ligarius/nuxai/issues/93)); admisión mínima en el gateway (ADR 0025); decisión de OOM con datos ([#137](https://github.com/ligarius/nuxai/issues/137)); gate de escritorio Tauri frente a Qt/QML ([#138](https://github.com/ligarius/nuxai/issues/138)); requisitos de accesibilidad ([#159](https://github.com/ligarius/nuxai/issues/159)) y contrato de renderizado ([#146](https://github.com/ligarius/nuxai/issues/146)) antes del asistente; asistente mínimo; arranque en frío ([#158](https://github.com/ligarius/nuxai/issues/158)); resultados de M1 publicados |
-| **M2** Dictado y lectura | Dictarle al asistente y que lea la respuesta en voz alta, sin red, con permiso de micrófono y desactivable | Pipeline de voz: presupuesto de RAM por etapa en 4 GB y alternancia LLM ↔ STT/TTS medidos en la VM, sobre el [ADR 0024](../decisions/0024-pipeline-de-voz.md) (un ADR nuevo si las mediciones lo contradicen); motores en el archivo de Ubuntu 26.04 ([#71](https://github.com/ligarius/nuxai/issues/71)); latencia de extremo a extremo medida |
+| **M2** Dictado y lectura | Dictarle al asistente y que lea la respuesta en voz alta, sin red, con permiso de micrófono y desactivable | Pipeline de voz: presupuesto de RAM por etapa en 8 GB (la VM de referencia, [ADR 0032](../decisions/0032-beta-con-8-gb.md), aceptado) y convivencia o alternancia LLM ↔ STT/TTS medidas en la VM, sobre el [ADR 0024](../decisions/0024-pipeline-de-voz.md) (un ADR nuevo si las mediciones lo contradicen); motores en el archivo de Ubuntu 26.04 ([#71](https://github.com/ligarius/nuxai/issues/71)); latencia de extremo a extremo medida |
 | **M3** Documentos con referencias | Elegir carpetas, preguntar sobre ellas y recibir respuestas con referencias verificables | Indexador mínimo (PDF y TXT, FTS5, solo con permiso, en reposo y con la prioridad de indexado del ADR 0025); banco de evaluación ES/EN como puerta del CI ([#156](https://github.com/ligarius/nuxai/issues/156)) **antes** de declarar M3; corpus de *prompt injection* ampliado (multiturno, resultados de herramientas, secreto real) |
 | **M4** Actualización, recuperación y nube opcional | Actualizar sistema, motor y modelo y volver atrás si algo se rompe (también kernel e initramfs); usar un proveedor cloud con su clave y aviso por envío; instalar junto a Windows | `nuxai update` recortado; prueba de vuelta atrás extendida al kernel; proveedor BYOK; arranque dual ([#157](https://github.com/ligarius/nuxai/issues/157)) |
 
@@ -36,7 +38,7 @@ Criterios de aceptación que mandan en todos los hitos:
 
 Las pruebas de aceptación son las que ya existen, ampliadas: `presion-memoria.py`, `motor-bajo-demanda.sh`, `egreso-test.sh`, `reproducibilidad.sh`, `rollback-test.sh`, `arnes.py`, `conversar-vm.sh`, `modelo-descarga.sh` y `modelo-real.sh`.
 
-Mientras no haya un equipo real de 4 GB sin GPU con disco convencional ([#52](https://github.com/ligarius/nuxai/issues/52)), M1 es una demo en VM, no una validación.
+Mientras no haya un equipo real de 8 GB sin GPU con disco convencional ([#52](https://github.com/ligarius/nuxai/issues/52)), M1 es una demo en VM, no una validación.
 
 ### Endurecimiento (horizontal)
 
@@ -52,7 +54,8 @@ Cada tarea dice antes de qué se cierra. Ninguna bloquea M1 salvo que la tabla d
 | Respaldo y exportación de los datos de IA ([#160](https://github.com/ligarius/nuxai/issues/160)) | Antes de M3 (primer dato de la persona) |
 | Informe de fallos local ([#162](https://github.com/ligarius/nuxai/issues/162)) | Antes de la beta |
 | Análisis legal: CRA, AI Act, oferta de fuentes GPL, marca Ubuntu ([#163](https://github.com/ligarius/nuxai/issues/163)) | Antes de la beta pública (y antes de S28) |
-| Hardware real de 4 GB sin GPU ([#52](https://github.com/ligarius/nuxai/issues/52)) | Antes de declarar M1 validado fuera de la VM |
+| Hardware real de 8 GB sin GPU ([#52](https://github.com/ligarius/nuxai/issues/52)) | Antes de declarar M1 validado fuera de la VM |
+| Edición lite de 4 GB (modelo, escritorio y voz propios, con ADR) | Después de la beta ([ADR 0032](../decisions/0032-beta-con-8-gb.md), aceptado) |
 | TPM2 + PIN ([#154](https://github.com/ligarius/nuxai/issues/154)), proxy de egreso único (ADR 0027), multiusuario (ADR 0023) | Después de la beta (ADR 0029, aceptado) |
 
 Fuera de M1–M4: agentes, MCP, servicio de memoria, Hub, motores extra, multiusuario, proxy de egreso único y cifrado propio por archivo.
