@@ -43,6 +43,13 @@ Este es el alcance de la beta ([especificación](docs/product/spec.md), [ADR 001
 
 Después de la beta (fase 6) llegan otros motores (Ollama, vLLM, LocalAI), el Hub de herramientas, HIP/ROCm y el driver NVIDIA propietario, y agentes que también pueden escribir y ejecutar, siempre con permisos por herramienta y confirmación.
 
+Primero viene una **ruta demo** en cuatro hitos que se pueden comprobar: M1 instalar y conversar sin red, M2 dictado y lectura, M3 documentos con referencias y M4 actualización, recuperación y nube opcional ([roadmap](docs/roadmap/README.md), [ADR 0029](docs/decisions/0029-ruta-demo-y-alcance.md), propuesto). Si se acepta, la beta queda así de explícita:
+
+- **Una sola persona por equipo.** Varias cuentas aisladas entre sí llegan después de la beta.
+- **Tus documentos indexados y la memoria se protegen con el cifrado del disco (LUKS2)**, no con una segunda capa propia. El sistema te lo avisa la primera vez.
+- **Cada servicio con red filtra por sí mismo a dónde se conecta**; un proxy único que lo supervise todo llega después de la beta. La prueba de egreso del CI comprueba que los servicios de IA no salen fuera de su lista.
+- **Agentes, MCP, memoria, Hub y otros motores no están en los hitos M1–M4.**
+
 ## Cómo funciona
 
 Nuxai se organiza en seis capas. Las aplicaciones nunca hablan directo con un modelo: pasan por el AI Gateway, que decide si la petición va al motor local o a la nube según tu política.
@@ -120,7 +127,7 @@ Lo que ya existe en `main`:
 - El motor llama.cpp detrás del gateway, cargado con la primera petición y descargado por inactividad ([ADR 0019](docs/decisions/0019-ciclo-de-vida-del-motor.md)), también en CPU sin AVX2.
 - El modelo inicial (Qwen3.5 2B) se instala a pedido, verificado por SHA-256 ([ADR 0022](docs/decisions/0022-instalar-el-modelo-inicial.md)). La ISO no lo lleva dentro.
 - Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en una VM de 4 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128), con las cifras medidas).
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0022.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0028; el 0029 (ruta demo) está propuesto.
 
 Lo que todavía no hay: interfaz de IA, proveedor cloud, ISO publicada como release y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 

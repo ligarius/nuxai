@@ -70,6 +70,16 @@ Ver la [sección 11 de la especificación maestra](../product/especificacion-mae
 | Dictado y lectura locales en el Sprint 10 | El micrófono es un dato sensible | Permiso explícito de micrófono, sin red y desactivable |
 | Agentes de solo lectura en la beta y CPU + Vulkan (ADR 0016) | Sin escritura ni ejecución de agentes en la beta; sin drivers NVIDIA propietarios ni ROCm en la base de confianza de la beta | La puerta de la fase 3 se aplica a herramientas de lectura; escritura, ejecución, NVIDIA y ROCm se analizan al entrar en la fase 6 |
 
+## Ruta demo y egreso por nombre (ADR 0029, propuesto)
+
+Si se acepta el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), la beta llega sin el proxy de egreso único del [ADR 0027](../decisions/0027-egreso-supervisado.md) y sin aislamiento entre cuentas del [ADR 0023](../decisions/0023-multiusuario-local.md):
+
+| Límite aceptado | Riesgo | Control compensatorio |
+|---|---|---|
+| El filtrado por nombre de destino lo hace cada servicio con red (hoy `nuxai-modelo`; en M4, el proveedor cloud) | Un fallo en la lista o en su aplicación deja salir a un destino no permitido; la resolución DNS no la supervisa el sistema | Slice de IA con `IPAddressDeny=` por defecto; excepciones por servicio en `tests/security/egreso-por-nombre.list`; prueba de egreso en el CI; nube solo con permiso por envío y aviso |
+| Beta monousuario | Una segunda cuenta en el mismo equipo podría leer los datos de IA de la primera a través del gateway | El instalador crea una sola cuenta; los datos de IA viven en el `/home` de la persona; la documentación lo declara |
+| Sin cifrado propio de índice y memoria | Con la sesión abierta, un proceso de la misma cuenta lee el índice en claro | LUKS2 con el equipo apagado ([ADR 0026](../decisions/0026-cifrado-en-reposo.md)); aviso visible la primera vez que se indexa |
+
 ## Salida del modelo hacia la interfaz (revisión externa 1.3)
 
 | Hallazgo | Riesgo | Tratamiento |
