@@ -236,6 +236,8 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/custodia-compartida.sh
+      - name: Preparar una carpeta de release (preparar.sh)
+        run: tests/unit/preparar-release.sh
 
   marca:
     name: Marca (logo y fondo)
