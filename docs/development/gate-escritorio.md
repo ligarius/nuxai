@@ -11,7 +11,7 @@ Dos apps de prueba en [`tests/fixtures/gate-escritorio/`](../../tests/fixtures/g
 
 Las dos muestran 20 mensajes y una respuesta de 300 fragmentos en streaming simulado (uno cada 10 ms). [`tests/performance/gate-escritorio.sh`](../../tests/performance/gate-escritorio.sh) las abre una detrás de otra en labwc sin pantalla dentro de un contenedor `ubuntu:26.04` y, por repetición, mide:
 
-- **Primer render**: del lanzamiento a la línea `NUXAI-PRIMER-RENDER` (Tauri: la página terminó de cargar; QML: primer cuadro dibujado).
+- **Primer render**: del lanzamiento a la línea `NUXAI-PRIMER-RENDER`, en el primer cuadro pintado. QML: primer `frameSwapped`. Tauri: la página cambia su título a `pintado` tras dos `requestAnimationFrame` y la app lo recibe con `on_document_title_changed`.
 - **PSS**: suma de `/proc/<pid>/smaps_rollup` de los procesos de la app tras 15 s (el streaming ya terminó). Tauri: binario + `WebKitWebProcess` + `WebKitNetworkProcess`.
 - **Pico de RSS**: suma de `VmHWM`. Es RSS, no PSS: cuenta entera cada biblioteca compartida.
 
@@ -21,14 +21,14 @@ Comando: `NUXAI_MOTOR=docker NUXAI_REPETICIONES=2 NUXAI_CA_EXTRA=/root/.ccr/ca-b
 
 | App | Repetición | Primer render (ms) | PSS (MiB) | Pico RSS (MiB) |
 |---|---|---|---|---|
-| Tauri | 1 | 1041 | 370 | 553 |
-| Tauri | 2 | 833 | 358 | 535 |
-| QML | 1 | 457 | 203 | 211 |
-| QML | 2 | 249 | 198 | 206 |
+| Tauri | 1 | 1498 | 369 | 556 |
+| Tauri | 2 | 859 | 361 | 540 |
+| QML | 1 | 305 | 202 | 211 |
+| QML | 2 | 194 | 196 | 205 |
 
 El job `Gate de escritorio (Tauri frente a QML, medición)` del CI repite la medición con 3 repeticiones y deja la tabla en el resumen del job: esa es la cifra que cuenta.
 
-Lectura: con esta interfaz, QML usa unos 160 MiB menos de PSS y tarda menos de la mitad en dibujar. La elección la hace Liga en el ADR de arquitectura de AI Desktop; esta página solo da la medición.
+Lectura: con esta interfaz, QML usa unos 160 MiB menos de PSS y dibuja su primer cuadro en menos de la mitad del tiempo. La primera repetición de cada app es más lenta (bibliotecas aún fuera de la caché). La elección la hace Liga en el ADR de arquitectura de AI Desktop; esta página solo da la medición.
 
 ## Límites
 
