@@ -17,6 +17,12 @@ El [ADR 0017](0017-firma-sbom-y-reproducibilidad.md) pide firmar las releases co
 4. **Se declara:** las notas de cada release firmada bajo esta excepción dicen que la llave está en software.
 5. **Fin de la excepción:** cuando haya un token, se crea en él una subllave de firma nueva desde la primaria, se revoca la subllave en software y se publica la llave pública actualizada (procedimiento en [custodia-llave.md](../security/custodia-llave.md)). Antes de la beta pública se revisa si la primaria, que estuvo en un equipo conectado, también se cambia.
 
+## Estado de la llave creada (2026-12-16)
+
+- Primaria ed25519 solo de certificación, sin caducidad: `41D393221D67BFBE202438B2D261D00C0660A4AE`.
+- Subllave ed25519 de firma, vence el 2028-12-15: `02E44024F4732F617FA7AA659156FCB19A76BF74`.
+- Las dos llaves privadas están en el mismo computador (Windows, GnuPG 2.4.5 de Git for Windows), cifradas con la frase de paso. La llave **no** se creó con el equipo desconectado de la red: es una diferencia más con el ADR 0017 y refuerza el punto 5 (revisar la primaria antes de la beta pública).
+
 ## Consecuencias
 
 - Buenas: la primera release firmada no depende de una compra; la verificación para quien descarga es idéntica (`verificar.sh`, `SHA256SUMS.gpg`).

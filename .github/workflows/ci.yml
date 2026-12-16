@@ -232,6 +232,8 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/firma.sh
+      - name: Llave pública de releases publicada (huella y subllave vigente)
+        run: tests/unit/llave-publicada.sh
 
   marca:
     name: Marca (logo y fondo)
