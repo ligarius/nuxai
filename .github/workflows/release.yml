@@ -50,6 +50,14 @@ jobs:
           [ "$evento" != pull_request ] || { echo "La ejecución viene de un PR"; exit 1; }
           [ "$conclusion" = success ] || { echo "La ejecución no terminó bien"; exit 1; }
           echo "SHA_ISO=$sha" >>"$GITHUB_ENV"
+          # Una etiqueta que ya existe apuntaría la release a otro commit:
+          # gh release create solo usa --target si la etiqueta es nueva.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ETIQUETA" >/dev/null 2>&1; then
+            echo "La etiqueta $ETIQUETA ya existe: usa una nueva"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$ETIQUETA" >/dev/null 2>&1; then
+            echo "Ya hay una release con la etiqueta $ETIQUETA"; exit 1
+          fi
 
       - name: Bajar la ISO probada
         run: gh run download "$EJECUCION" --repo "$GITHUB_REPOSITORY" --name nuxai-iso --dir release
