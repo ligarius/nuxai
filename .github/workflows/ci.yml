@@ -232,6 +232,10 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/firma.sh
+      - name: Custodia compartida de la llave (ssss, 2 de 3)
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/unit/custodia-compartida.sh
 
   marca:
     name: Marca (logo y fondo)
