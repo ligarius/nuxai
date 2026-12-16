@@ -30,13 +30,17 @@ El job `Gate de escritorio (Tauri frente a QML, medición)` del CI repite la med
 
 Lectura: con esta interfaz, QML usa unos 160 MiB menos de PSS y dibuja su primer cuadro en menos de la mitad del tiempo. La primera repetición de cada app es más lenta (bibliotecas aún fuera de la caché). La elección la hace Liga en el ADR de arquitectura de AI Desktop; esta página solo da la medición.
 
+## Con 8 GB como base (#194, propuesto)
+
+Si la beta pide 8 GB (ADR propuesto en [#194](https://github.com/ligarius/nuxai/issues/194)), la diferencia de PSS medida (unos 160–200 MiB) es alrededor del 2–2,5 % de la RAM del equipo base, frente al 4–5 % en 4 GB: deja de ser decisiva. Lo que sigue a favor de QML sin cambiar con la RAM es el primer render (menos de la mitad del tiempo en las dos mediciones) y que comparte Qt con LXQt. A favor de Tauri pesan el ecosistema web (React, componentes de chat y Markdown ya hechos) y que la interfaz es la misma que podría servir fuera de Nuxai (plataforma primero, decisión de Liga del 2026-12-16). Esa elección la hace Liga; esta página no la recomienda sin la medición en la VM.
+
 ## Límites
 
-- Contenedor en el runner, no la VM de 4 GB: el PSS de un proceso no depende de la RAM total, pero lo que comparte con el resto del escritorio (Qt de LXQt, por ejemplo) cambia el reparto.
+- Contenedor en el runner, no la VM de referencia: el PSS de un proceso no depende de la RAM total, pero lo que comparte con el resto del escritorio (Qt de LXQt, por ejemplo) cambia el reparto.
 - Sin el sandbox de bubblewrap de WebKit, que no funciona en un contenedor sin privilegios: en el sistema real WebKit añade ese proceso.
 - Interfaz de ejemplo: una interfaz React real suma su JavaScript; una QML real suma sus componentes.
 - El primer render no incluye el arranque en frío del disco (páginas ya en caché tras compilar).
 
 ## Verificaciones pendientes
 
-- Medir en la VM de 4 GB con Nuxai instalado, en reposo y con el motor cargado (criterio de aceptación de #138): instalar el binario Tauri y `qml-qt6` en la VM por un disco virtio, como hace `tests/performance/oom-comparar-vm.sh` con systemd-oomd, y ejecutar `smem -t -k -c "name pss"` con cada app abierta 120 s.
+- Medir en la VM de 8 GB (referencia propuesta en #194) y en la de 4 GB, con Nuxai instalado, en reposo y con el motor cargado (criterio de aceptación de #138): instalar el binario Tauri y `qml-qt6` en la VM por un disco virtio, como hace `tests/performance/oom-comparar-vm.sh` con systemd-oomd, y ejecutar `smem -t -k -c "name pss"` con cada app abierta 120 s.
