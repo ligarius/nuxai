@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Prueba de la configuración de Calamares de Nuxai (issue #93).
+# En un contenedor ubuntu:26.04 con el paquete calamares comprueba que:
+#   1. cada .conf es YAML válido y cumple el esquema *.schema.yaml que trae el
+#      paquete para ese módulo (los que lo traen);
+#   2. cada módulo de la secuencia existe en el paquete y cada instancia tiene
+#      su archivo de configuración;
+#   3. el disco sigue el ADR 0007 igual que nuxai-instalar: LUKS2 marcado por
+#      defecto, /boot ext4 sin cifrar, btrfs con @, @home, @snapshots, @var_log;
+#   4. local-first: sin geoip, sin comprobación de internet, sin uploadServer;
+#   5. Calamares carga la configuración y la marca sin errores (pantalla
+#      virtual offscreen, 40 s).
+# Uso: tests/unit/calamares-config.sh
+set -euo pipefail
+
+raiz="$(cd "$(dirname "$0")/../.." && pwd)"
+imagen="${NUXAI_IMAGEN:-ubuntu:26.04}"
+motor="${NUXAI_MOTOR:-}"
+for m in podman docker; do
+  [ -n "$motor" ] && break
+  if command -v "$m" >/dev/null 2>&1; then motor="$m"; break; fi
+done
+[ -n "$motor" ] || { echo "Error: hace falta podman o docker." >&2; exit 1; }
+sudo_cmd=()
+if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo); fi
+
+# shellcheck disable=SC2016  # el script corre dentro del contenedor
+"${sudo_cmd[@]}" "$motor" run --rm -v "$raiz:/repo:ro" "$imagen" bash -euo pipefail -c '
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq >/dev/null
+  apt-get install -y -qq --no-install-recommends calamares python3-yaml python3-jsonschema >/dev/null
+  cp -a /repo/distro/installer/calamares/. /etc/calamares/
+  cp -a /repo/distro/branding/usr/share/nuxai /usr/share/
+  python3 - <<PY
+import glob, os, sys, yaml, jsonschema
+
+fallas = []
+def ok(m): print("[calamares] OK:", m)
+def falla(m): print("[calamares] FALLA:", m); fallas.append(m)
+
+moddir = "/usr/lib/x86_64-linux-gnu/calamares/modules"
+confs = {}
+for ruta in sorted(glob.glob("/etc/calamares/modules/*.conf")):
+    try:
+        confs[os.path.basename(ruta)[:-5]] = yaml.safe_load(open(ruta)) or {}
+    except yaml.YAMLError as e:
+        falla(f"{ruta} no es YAML válido: {e}")
+settings = yaml.safe_load(open("/etc/calamares/settings.conf"))
+marca = yaml.safe_load(open("/etc/calamares/branding/nuxai/branding.desc"))
+ok(f"{len(confs)} archivos de módulo y settings.conf son YAML válido")
+
+# 1. Esquemas del paquete.
+instancias = {i["id"]: i for i in settings.get("instances", [])}
+validados = 0
+for nombre, conf in confs.items():
+    modulo = nombre
+    for i in instancias.values():
+        if i["config"] == nombre + ".conf":
+            modulo = i["module"]
+    esquema = os.path.join(moddir, modulo, modulo + ".schema.yaml")
+    if os.path.exists(esquema):
+        try:
+            jsonschema.validate(conf, yaml.safe_load(open(esquema)))
+            validados += 1
+        except jsonschema.ValidationError as e:
+            falla(f"{nombre}.conf no cumple {esquema}: {e.message}")
+ok(f"{validados} configuraciones validadas contra el esquema del paquete")
+
+# 2. Módulos de la secuencia.
+for paso in settings["sequence"]:
+    for item in list(paso.values())[0]:
+        modulo, _, inst = item.partition("@")
+        if not os.path.isdir(os.path.join(moddir, modulo)):
+            falla(f"el módulo {modulo} no está en el paquete")
+        if inst:
+            if inst not in instancias:
+                falla(f"falta la instancia {inst} en settings.conf")
+            elif not os.path.exists("/etc/calamares/modules/" + instancias[inst]["config"]):
+                falla("falta " + instancias[inst]["config"])
+ok("los módulos de la secuencia existen en el paquete")
+
+# 3. Disco según el ADR 0007.
+p = confs["partition"]
+assert p.get("luksGeneration") == "luks2", p.get("luksGeneration")
+assert p.get("preCheckEncryption") is True and p.get("enableLuksAutomatedPartitioning") is True
+boot = [x for x in p["partitionLayout"] if x.get("mountPoint") == "/boot"]
+assert boot and boot[0]["filesystem"] == "ext4" and boot[0].get("noEncrypt") is True, boot
+assert p.get("defaultFileSystemType") == "btrfs"
+sv = {(x["mountPoint"], x["subvolume"]) for x in confs["mount"]["btrfsSubvolumes"]}
+esperado = {("/", "/@"), ("/home", "/@home"), ("/.snapshots", "/@snapshots"), ("/var/log", "/@var_log")}
+assert sv == esperado, sv
+instalar = open("/repo/distro/installer/nuxai-instalar").read()
+for nombre in ("@home", "@snapshots", "@var_log"):
+    assert nombre in instalar, nombre
+ok("disco: LUKS2 marcado por defecto, /boot ext4 sin cifrar, btrfs con los mismos subvolúmenes que nuxai-instalar")
+
+# 4. Local-first.
+w = confs["welcome"]
+assert "internet" not in w["requirements"]["check"], w["requirements"]["check"]
+assert "geoip" not in w and "geoip" not in confs["locale"], "geoip configurado"
+assert "uploadServer" not in marca
+ok("sin geoip, sin comprobación de internet y sin uploadServer")
+for clave in ("productLogo", "productIcon", "productWelcome"):
+    assert os.path.exists(marca["images"][clave]), marca["images"][clave]
+for img in marca["slideshow"]:
+    assert os.path.exists(img), img
+ok("las imágenes de la marca existen")
+sys.exit(1 if fallas else 0)
+PY
+
+  # 5. Calamares carga todo (sin instalar nada: se corta a los 40 s).
+  export QT_QPA_PLATFORM=offscreen XDG_RUNTIME_DIR=/tmp/xdg
+  mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
+  timeout 40 calamares -d >/tmp/calamares.log 2>&1 || true
+  if grep -qiE "bail|does not exist|could not load|Bad config|failed to load|module.*not found" /tmp/calamares.log; then
+    echo "[calamares] FALLA: Calamares no cargó la configuración:"
+    grep -iE "bail|does not exist|could not load|Bad config|failed to load|module.*not found" /tmp/calamares.log | head -20
+    exit 1
+  fi
+  for linea in "Loaded branding component \"nuxai\"" "STARTUP: loadModules for all modules done"; do
+    if ! grep -qF "$linea" /tmp/calamares.log; then
+      echo "[calamares] FALLA: falta en el registro: $linea"; tail -30 /tmp/calamares.log; exit 1
+    fi
+  done
+  if grep -q "No config file for" /tmp/calamares.log; then
+    echo "[calamares] FALLA: módulos sin configuración propia:"; grep -A1 "No config file for" /tmp/calamares.log; exit 1
+  fi
+  echo "[calamares] OK: Calamares carga la configuración y la marca"
+  echo "[calamares] todo correcto"
+'

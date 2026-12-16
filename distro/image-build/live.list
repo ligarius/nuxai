@@ -20,5 +20,7 @@ btrfs-progs            # sistema de archivos con snapshots (ADR 0007)
 dosfstools             # partición EFI
 snapper                # snapshots antes y después de cada operación de APT (ADR 0007)
 
-# Instalador (lo usa nuxai-instalar desde la imagen live)
+# Instaladores de la imagen live: nuxai-instalar (texto, desatendido) y
+# Calamares (gráfico, issue #93); los dos terminan con nuxai-post-instalar.
+calamares              # instalador gráfico; configuración en distro/installer/calamares
 squashfs-tools         # unsquashfs: copia el sistema al disco
