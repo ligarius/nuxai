@@ -1,6 +1,6 @@
 # ADR 0032: La beta pide 8 GB de RAM como mínimo; la edición lite de 4 GB va después
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-16, Liga)
 - Fecha: 2026-12-16
 - Issue: #194
 - Ajusta: [ADR 0018](0018-presupuestos-de-recursos-y-oom.md) (VM de referencia), [ADR 0019](0019-ciclo-de-vida-del-motor.md) (qué se cuenta como "un motor"), [ADR 0020](0020-recomendacion-por-medicion.md) (equipo de referencia de los niveles), [ADR 0024](0024-pipeline-de-voz.md) (alternancia)
@@ -30,7 +30,7 @@ Con 4 GB, cada función nueva compite con el modelo por la misma memoria: la voz
 7. **Modelo por defecto:** el candidato es Qwen3.5 4B Q4_K_M (`unsloth/Qwen3.5-4B-GGUF@e87f176479d0855a907a41277aca2f8ee7a09523`, sha256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`, Apache 2.0). Sustituye al 2B solo si, en Nuxai instalado en la VM de 8 GB sin red, el escritorio sigue vivo y el primer token y los tokens/s medidos son aceptables para Liga. El 2B sigue disponible para equipos más lentos y para la lite.
 8. **Gate de escritorio (#138):** la diferencia de RAM entre Tauri y QML pesa menos en 8 GB; la elección se vuelve a evaluar con la VM de 8 GB como base, junto al tiempo hasta el primer render y lo que cada opción cuesta de mantener.
 9. **Estándar de ingeniería:** "el equipo sin GPU es el caso base" se mantiene; "toda función nueva dice qué hace en 4 y 8 GB" pasa a "dice qué hace en 8 GB, y si se sabe, en 4 GB (lite)".
-10. **[ADR 0015](0015-caso-base-4-gb-sin-gpu.md):** al aceptarse este ADR se marca rechazado; su objetivo de servir hardware modesto pasa a la edición lite.
+10. **[ADR 0015](0015-caso-base-4-gb-sin-gpu.md):** queda rechazado; su objetivo de servir hardware modesto pasa a la edición lite.
 
 ## Consecuencias
 

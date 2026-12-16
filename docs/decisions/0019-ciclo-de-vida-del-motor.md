@@ -3,7 +3,7 @@
 - Estado: aceptado (2026-12-11, Liga)
 - Fecha: 2026-12-10
 - Issue: #67
-- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (propuesto): un solo modelo de chat cargado; un modelo de STT puede convivir con él si la suma medida cabe en 8 GB
+- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (aceptado): un solo modelo de chat cargado; un modelo de STT puede convivir con él si la suma medida cabe en 8 GB
 
 ## Contexto
 

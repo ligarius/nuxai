@@ -3,7 +3,7 @@
 - Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #149
-- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (propuesto): en 8 GB dictado y chat conviven si la suma medida cabe; la alternancia queda para la edición lite de 4 GB
+- Ajustado por: [ADR 0032](0032-beta-con-8-gb.md) (aceptado): en 8 GB dictado y chat conviven si la suma medida cabe; la alternancia queda para la edición lite de 4 GB
 
 ## Contexto
 

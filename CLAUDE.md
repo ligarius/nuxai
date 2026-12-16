@@ -18,7 +18,7 @@ Más detalle en [docs/development/codigo-generado-por-ia.md](docs/development/co
 
 ## Estándar de ingeniería
 
-- El equipo sin GPU es el caso base: 8 GB en la beta (ADR 0032, propuesto). Toda función nueva dice qué hace en 8 GB y, si se sabe, en 4 GB (edición lite, después de la beta).
+- El equipo sin GPU es el caso base: 8 GB en la beta (ADR 0032, aceptado). Toda función nueva dice qué hace en 8 GB y, si se sabe, en 4 GB (edición lite, después de la beta).
 - Ninguna cifra de RAM, rendimiento o consumo se afirma sin medición reproducible.
 - Toda decisión de arquitectura entra como ADR propuesto; los ADR vigentes mandan.
 - Pruebas primero. El CI es el juez. Ninguna prueba se desactiva para pasar.
