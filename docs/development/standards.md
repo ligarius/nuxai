@@ -16,6 +16,7 @@ Estas reglas valen igual para personas y para Claude Code. Las reglas específic
 | Rust | Servicios de sistema | `cargo fmt --check` (rustfmt) | `cargo clippy --all-targets -- -D warnings` | `cargo test` | `Cargo.lock` en el repo |
 | Python | Integración de IA | `ruff format --check` | `ruff check` y `mypy --strict` | `pytest` | Se decide con el primer código Python |
 | TypeScript | Interfaz (React + Tauri) | `prettier --check` | `eslint` y `tsc --noEmit` | Se decide en el Sprint 8 | `package-lock.json` |
+| C++ | Anfitrión del asistente (Qt 6/QML, [ADR 0033](../decisions/0033-asistente-en-qml.md)) | `clang-format --dry-run --Werror` ([config](../../applications/ai-desktop/.clang-format)) | `-Wall -Wextra -Wpedantic -Werror` (g++ de Ubuntu 26.04) | QTest con `ctest` (`tests/unit/asistente-nucleo.sh`) | Qt 6.10.2 de Ubuntu 26.04 |
 | Shell | Scripts de build y setup | 2 espacios | `shellcheck --severity=style` | Script de prueba en `tests/` | — |
 | Markdown | Documentación | — | `markdownlint-cli2` ([config](../../.markdownlint-cli2.jsonc)) | — | — |
 
@@ -24,6 +25,7 @@ Detalles:
 - **Rust**: edición 2021 o posterior; cada bloque `unsafe` lleva un comentario `// SAFETY:` que explica por qué es correcto. Errores con `Result`, sin `unwrap()` fuera de pruebas.
 - **Python**: la versión de Ubuntu 26.04, hoy 3.14 (paquete `python3` 3.14.3-0ubuntu2, ver [ADR 0006](../decisions/0006-version-ubuntu.md)); anotaciones de tipo en todo el código; prohibidos `eval`, `pickle` con datos externos y `subprocess(..., shell=True)`.
 - **TypeScript**: `strict: true` en `tsconfig.json`; sin `any` salvo justificado en un comentario.
+- **C++**: C++17 y solo Qt de Ubuntu, sin otras bibliotecas. Acotado al anfitrión del asistente: la lógica de modelos y red está en el gateway (Rust). Todo lo que llega del gateway tiene límite de tamaño y se prueba con respuestas cortadas y mal formadas; el texto del modelo nunca se muestra como HTML.
 - **Shell**: `#!/usr/bin/env bash` y `set -euo pipefail`; variables entre comillas; nada de `curl | sh`; las descargas se verifican por suma o firma.
 
 Las versiones exactas de cada herramienta se fijan cuando entra el primer código de ese lenguaje, en el mismo PR, y se declaran como dependencias.
