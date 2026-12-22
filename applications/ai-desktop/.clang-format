@@ -1,0 +1,5 @@
+# Formato del C++ del asistente (docs/development/standards.md).
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
