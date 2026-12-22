@@ -28,7 +28,8 @@ if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo);
 "${sudo_cmd[@]}" "$motor" run --rm -v "$raiz:/repo:ro" "$imagen" bash -euo pipefail -c '
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq >/dev/null
-  apt-get install -y -qq --no-install-recommends calamares python3-yaml python3-jsonschema >/dev/null
+  apt-get install -y -qq --no-install-recommends calamares python3-yaml python3-jsonschema \
+    labwc qt6-wayland python3-pyatspi at-spi2-core dbus-bin dbus-daemon >/dev/null
   cp -a /repo/distro/installer/calamares/. /etc/calamares/
   cp -a /repo/distro/branding/usr/share/nuxai /usr/share/
   python3 - <<PY
@@ -126,5 +127,26 @@ PY
     echo "[calamares] FALLA: módulos sin configuración propia:"; grep -A1 "No config file for" /tmp/calamares.log; exit 1
   fi
   echo "[calamares] OK: Calamares carga la configuración y la marca"
+
+  # 6. calamares-desatendido (prueba de la VM, issue #93): sin un campo
+  # obligatorio no arranca nada; con la configuración completa abre Calamares
+  # por accesibilidad y, como el contenedor no tiene disco, se para en la
+  # bienvenida diciendo que no se cumplen los requisitos.
+  conductor=/repo/distro/installer/calamares-desatendido
+  printf "USUARIO=prueba\nCLAVE=clave-de-prueba\n" >/tmp/incompleta.conf
+  if salida="$("$conductor" /tmp/incompleta.conf 2>&1)"; then
+    echo "[calamares] FALLA: el conductor aceptó una configuración sin FRASE_LUKS"; exit 1
+  fi
+  grep -q "falta FRASE_LUKS" <<<"$salida" || { echo "[calamares] FALLA: $salida"; exit 1; }
+  printf "USUARIO=prueba\nCLAVE=clave-de-prueba\nFRASE_LUKS=frase-de-prueba\n" >/tmp/c.conf
+  if NUXAI_CALAMARES_PAGINA=60 "$conductor" /tmp/c.conf >/tmp/conductor.log 2>&1; then
+    echo "[calamares] FALLA: el conductor terminó bien sin disco"; exit 1
+  fi
+  for linea in "Calamares abierto" "ERROR: el equipo no cumple los requisitos de Calamares" "[button] '"'"'Next'"'"'"; do
+    if ! grep -qF "$linea" /tmp/conductor.log; then
+      echo "[calamares] FALLA: falta en la salida del conductor: $linea"; tail -40 /tmp/conductor.log; exit 1
+    fi
+  done
+  echo "[calamares] OK: calamares-desatendido maneja Calamares por accesibilidad"
   echo "[calamares] todo correcto"
 '

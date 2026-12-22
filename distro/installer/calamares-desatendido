@@ -1,0 +1,269 @@
+#!/usr/bin/python3
+"""Maneja Calamares sin persona, por accesibilidad (AT-SPI), para la prueba
+de instalación gráfica en QEMU (issue #93).
+
+Solo lo llama nuxai-autoinstalar cuando la VM de prueba recibe por fw_cfg una
+configuración con INSTALADOR=calamares; en hardware real no se ejecuta.
+Abre Calamares como root en un labwc sin pantalla (backend headless) con su
+propio bus de sesión y su bus de accesibilidad, y pulsa los mismos botones y
+rellena los mismos campos que una persona. No toca la configuración de
+Calamares: lo que se instala es lo que instalaría una persona.
+
+Uso: calamares-desatendido <instalar.conf>
+  Campos que usa (formato de nuxai-instalar): USUARIO, CLAVE, FRASE_LUKS.
+Salida: 0 si Calamares llega a la página final sin error; 1 si no.
+Cada paso se escribe en la salida; si algo falla, se vuelca el árbol de
+accesibilidad visible para poder diagnosticarlo desde el registro del CI.
+"""
+
+import os
+import subprocess
+import sys
+import time
+
+TIEMPO_PAGINA = int(os.environ.get("NUXAI_CALAMARES_PAGINA", "120"))
+TIEMPO_INSTALAR = int(os.environ.get("NUXAI_CALAMARES_INSTALAR", "2400"))
+
+
+# AT-SPI 2.5x llama "button" a lo que versiones anteriores llamaban "push button".
+ROLES = {"push button": "button"}
+
+
+def decir(texto):
+    print(f"[calamares-desatendido] {texto}", flush=True)
+
+
+def leer_conf(ruta):
+    conf = {}
+    with open(ruta, encoding="utf-8") as f:
+        for linea in f:
+            linea = linea.strip()
+            if not linea or linea.startswith("#") or "=" not in linea:
+                continue
+            clave, valor = linea.split("=", 1)
+            conf[clave.strip()] = valor.strip()
+    for campo in ("USUARIO", "CLAVE", "FRASE_LUKS"):
+        if not conf.get(campo):
+            raise SystemExit(f"[calamares-desatendido] falta {campo} en la configuración")
+    return conf
+
+
+# --- Ayudas de AT-SPI (solo se importan dentro de la sesión) -----------------
+
+def visibles(raiz, pyatspi):
+    """Recorre el árbol y devuelve los objetos que se están mostrando."""
+    pila, salida = [raiz], []
+    while pila:
+        o = pila.pop()
+        if o is None:
+            continue
+        try:
+            estado = o.getState()
+            if o is not raiz and not estado.contains(pyatspi.STATE_SHOWING):
+                continue
+            salida.append(o)
+            pila.extend(reversed([c for c in o]))
+        except Exception:  # objeto que desapareció mientras se recorría
+            continue
+    return salida
+
+
+def volcar(raiz, pyatspi):
+    decir("árbol visible:")
+    for o in visibles(raiz, pyatspi):
+        try:
+            nombre = (o.name or "").replace("\n", " ")[:100]
+            print(f"    [{o.getRoleName()}] {nombre!r}", flush=True)
+        except Exception:
+            pass
+
+
+def buscar(raiz, pyatspi, rol, nombre=None, contiene=None):
+    hallados = []
+    for o in visibles(raiz, pyatspi):
+        try:
+            if ROLES.get(o.getRoleName(), o.getRoleName()) != ROLES.get(rol, rol):
+                continue
+            n = o.name or ""
+            if nombre is not None and n != nombre:
+                continue
+            if contiene is not None and contiene.lower() not in n.lower():
+                continue
+            if not o.getState().contains(pyatspi.STATE_ENABLED):
+                continue
+            hallados.append(o)
+        except Exception:
+            continue
+    return hallados
+
+
+def esperar(raiz, pyatspi, rol, nombre=None, contiene=None, tiempo=TIEMPO_PAGINA):
+    fin = time.time() + tiempo
+    while time.time() < fin:
+        h = buscar(raiz, pyatspi, rol, nombre, contiene)
+        if h:
+            return h
+        time.sleep(1)
+    volcar(raiz, pyatspi)
+    raise RuntimeError(f"no aparece [{rol}] {nombre or contiene!r} en {tiempo} s")
+
+
+def pulsar(o):
+    acc = o.queryAction()
+    for i in range(acc.nActions):
+        if acc.getName(i) in ("Press", "press", "click", "Toggle", "toggle"):
+            acc.doAction(i)
+            return
+    acc.doAction(0)
+
+
+def marcado(o, pyatspi):
+    return o.getState().contains(pyatspi.STATE_CHECKED)
+
+
+def escribir(o, texto):
+    o.queryEditableText().setTextContents(texto)
+
+
+def siguiente(raiz, pyatspi):
+    pulsar(esperar(raiz, pyatspi, "push button", "Next")[0])
+    time.sleep(2)
+
+
+# --- El recorrido ------------------------------------------------------------
+
+def conducir(conf):
+    import pyatspi  # paquete python3-pyatspi (solo en la imagen live)
+
+    app = None
+    fin = time.time() + TIEMPO_PAGINA
+    while time.time() < fin and app is None:
+        for a in pyatspi.Registry.getDesktop(0):
+            if a is not None and (a.name or "").lower() == "calamares":
+                app = a
+                break
+        time.sleep(1)
+    if app is None:
+        raise RuntimeError("Calamares no aparece en el bus de accesibilidad")
+    decir("Calamares abierto")
+
+    # Bienvenida: si el equipo no cumple los requisitos, "Next" no se activa.
+    esperar(app, pyatspi, "label", contiene="Welcome")
+    if buscar(app, pyatspi, "label", contiene="does not satisfy the minimum requirements"):
+        volcar(app, pyatspi)
+        raise RuntimeError("el equipo no cumple los requisitos de Calamares")
+    siguiente(app, pyatspi)  # bienvenida -> zona horaria
+    siguiente(app, pyatspi)  # zona horaria -> teclado
+    siguiente(app, pyatspi)  # teclado -> disco
+    decir("página de disco")
+
+    borrar = esperar(app, pyatspi, "radio button", contiene="Erase disk")[0]
+    pulsar(borrar)
+    time.sleep(2)
+    cifrar = esperar(app, pyatspi, "check box", "Encrypt system")[0]
+    if not marcado(cifrar, pyatspi):
+        raise RuntimeError("el cifrado no viene marcado por defecto (partition.conf)")
+    frases = esperar(app, pyatspi, "password text")
+    if len(frases) < 2:
+        volcar(app, pyatspi)
+        raise RuntimeError("faltan los campos de la frase de cifrado")
+    for campo in frases[:2]:
+        escribir(campo, conf["FRASE_LUKS"])
+    time.sleep(1)
+    siguiente(app, pyatspi)
+    decir("página de usuario")
+
+    textos = esperar(app, pyatspi, "text")
+    # Orden de la página: nombre completo, nombre de acceso, nombre del equipo.
+    if len(textos) < 3:
+        volcar(app, pyatspi)
+        raise RuntimeError("faltan campos en la página de usuario")
+    escribir(textos[0], conf["USUARIO"])
+    escribir(textos[1], conf["USUARIO"])
+    escribir(textos[2], "nuxai-prueba")
+    claves = esperar(app, pyatspi, "password text")
+    for campo in claves[:2]:
+        escribir(campo, conf["CLAVE"])
+    time.sleep(1)
+    siguiente(app, pyatspi)
+    decir("resumen")
+
+    pulsar(esperar(app, pyatspi, "push button", "Install")[0])
+    # prompt-install: true -> diálogo de confirmación.
+    pulsar(esperar(app, pyatspi, "push button", "Install now")[0])
+    decir("instalando")
+
+    fin = time.time() + TIEMPO_INSTALAR
+    while time.time() < fin:
+        if buscar(app, pyatspi, "label", contiene="All done"):
+            decir("Calamares terminó la instalación")
+            reiniciar = buscar(app, pyatspi, "check box", "Restart now")
+            if reiniciar and marcado(reiniciar[0], pyatspi):
+                pulsar(reiniciar[0])
+            pulsar(esperar(app, pyatspi, "push button", "Done")[0])
+            return
+        if buscar(app, pyatspi, "label", contiene="Installation Failed") or buscar(
+            app, pyatspi, "push button", "Close"
+        ):
+            volcar(app, pyatspi)
+            raise RuntimeError("Calamares informó de un fallo en la instalación")
+        time.sleep(5)
+    volcar(app, pyatspi)
+    raise RuntimeError(f"la instalación no terminó en {TIEMPO_INSTALAR} s")
+
+
+def sesion(conf_ruta):
+    """Dentro de dbus-run-session: bus de accesibilidad, labwc y Calamares."""
+    conf = leer_conf(conf_ruta)
+    entorno = dict(os.environ)
+    entorno.update(
+        WLR_BACKENDS="headless",
+        WLR_RENDERER="pixman",
+        WLR_LIBINPUT_NO_DEVICES="1",
+        QT_QPA_PLATFORM="wayland",
+        QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
+        LANG="C.UTF-8",
+        LANGUAGE="",
+    )
+    os.environ.update(entorno)
+    lanzador = "/usr/libexec/at-spi-bus-launcher"
+    subprocess.Popen([lanzador, "--launch-immediately"], env=entorno)
+    time.sleep(2)
+    registro = open("/run/nuxai-calamares.log", "w", encoding="utf-8")
+    labwc = subprocess.Popen(
+        ["labwc", "-s", "calamares -d"], env=entorno, stdout=registro, stderr=subprocess.STDOUT
+    )
+    try:
+        conducir(conf)
+    finally:
+        time.sleep(3)
+        labwc.terminate()
+        registro.close()
+        subprocess.run(["tail", "-n", "60", "/run/nuxai-calamares.log"], check=False)
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--sesion":
+        try:
+            sesion(sys.argv[2])
+        except Exception as e:  # el mensaje va al registro serie del CI
+            decir(f"ERROR: {e}")
+            sys.exit(1)
+        return
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    leer_conf(sys.argv[1])
+    runtime = "/run/nuxai-calamares-xdg"
+    os.makedirs(runtime, mode=0o700, exist_ok=True)
+    env = dict(os.environ, XDG_RUNTIME_DIR=runtime)
+    r = subprocess.run(
+        ["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--sesion", sys.argv[1]],
+        env=env,
+        check=False,
+    )
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()

@@ -20,6 +20,13 @@ case "${1:-}" in
   "") ;;
   *) fallo "opción desconocida: $1" ;;
 esac
+# Calamares no pasa opciones: en la VM de prueba (issue #93) la consola serie
+# se pide en la misma configuración por fw_cfg que lee nuxai-autoinstalar.
+# En hardware real ese archivo no existe.
+fw_cfg=/sys/firmware/qemu_fw_cfg/by_name/opt/nuxai/autoinstalar/raw
+if [ "$consola_serie" = 0 ] && [ -r "$fw_cfg" ] && grep -qx 'CONSOLA_SERIE=1' "$fw_cfg"; then
+  consola_serie=1
+fi
 
 mountpoint -q /boot || fallo "/boot no está montado"
 mountpoint -q /.snapshots || fallo "/.snapshots no está montado"
@@ -38,7 +45,7 @@ if dpkg-query -W -f '${Status}' calamares 2>/dev/null | grep -q installed; then
   apt-get purge -y -qq calamares >/dev/null
 fi
 rm -rf /etc/calamares
-rm -f /etc/casper.conf /usr/sbin/nuxai-instalar \
+rm -f /etc/casper.conf /usr/sbin/nuxai-instalar /usr/lib/nuxai/calamares-desatendido \
   /usr/share/initramfs-tools/scripts/casper-bottom/16nuxai_autologin \
   /usr/share/initramfs-tools/scripts/casper-bottom/26nuxai_grupo_ia \
   /usr/share/applications/nuxai-instalar.desktop \

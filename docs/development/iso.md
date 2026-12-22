@@ -124,6 +124,14 @@ La prueba de la configuración (esquemas del paquete, disco del ADR 0007, local-
 tests/unit/calamares-config.sh
 ```
 
+La instalación completa con Calamares se prueba en QEMU como la desatendida, con `INSTALADOR=calamares` en la configuración por fw_cfg:
+
+```sh
+NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh bios
+```
+
+`nuxai-autoinstalar` llama entonces a `/usr/lib/nuxai/calamares-desatendido`, que abre Calamares como root en un labwc sin pantalla y lo maneja por accesibilidad (AT-SPI, `python3-pyatspi`): elige "borrar disco", comprueba que el cifrado viene marcado, escribe la frase, el usuario y la contraseña, confirma la instalación y espera la página final. No cambia la configuración de Calamares. Con `CONSOLA_SERIE=1` en esa misma configuración, `nuxai-post-instalar` deja la consola en ttyS0 para que la prueba escriba la frase LUKS. El conductor solo existe en la imagen live y `nuxai-post-instalar` lo borra del sistema instalado.
+
 ### Instalación desatendida en VM
 
 Si la VM recibe la configuración por fw_cfg, el servicio `nuxai-autoinstalar` instala sin preguntar y apaga:

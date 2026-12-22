@@ -11,6 +11,8 @@
 #   sb    UEFI con Secure Boot (llaves de Microsoft) y TPM 2.0 (swtpm)
 #
 # Variables: NUXAI_RAM_MB (4096), NUXAI_CPUS (2), NUXAI_TIMEOUT (segundos por fase, 2400).
+#   NUXAI_INSTALADOR=calamares  instala con el instalador gráfico (Calamares,
+#     issue #93), manejado por accesibilidad; por defecto, nuxai-instalar.
 #   NUXAI_SOLO_FASE2=1  repite solo la fase 2 sobre el disco de la ejecución anterior.
 # Contraseñas: se generan al azar en cada ejecución y quedan solo en out/ (0600).
 # Registros: out/instalar-<modo>-1-live.log y out/instalar-<modo>-2-disco.log.
@@ -37,7 +39,15 @@ if [ "$modo" = sb ]; then command -v swtpm >/dev/null || { echo "Falta swtpm" >&
 ram="${NUXAI_RAM_MB:-4096}"
 cpus="${NUXAI_CPUS:-2}"
 limite="${NUXAI_TIMEOUT:-2400}"
-trabajo="out/instalar-$modo"
+instalador="${NUXAI_INSTALADOR:-nuxai}"
+case "$instalador" in nuxai | calamares) ;; *)
+  echo "NUXAI_INSTALADOR debe ser nuxai o calamares" >&2
+  exit 2
+  ;;
+esac
+sufijo="$modo"
+if [ "$instalador" = calamares ]; then sufijo="calamares-$modo"; fi
+trabajo="out/instalar-$sufijo"
 disco="$trabajo/disco.qcow2"
 conf="$trabajo/instalar.conf"
 solo_fase2="${NUXAI_SOLO_FASE2:-0}"
@@ -65,6 +75,7 @@ USUARIO=prueba
 CLAVE=$(aleatorio)
 FRASE_LUKS=$frase
 CONSOLA_SERIE=1
+INSTALADOR=$instalador
 CONF
 umask 022
 
@@ -117,8 +128,8 @@ arrancar() {
 }
 
 if [ "$solo_fase2" != 1 ]; then
-echo "== Fase 1: instalación desatendida desde $iso ($modo)"
-log1="out/instalar-$modo-1-live.log"
+echo "== Fase 1: instalación desatendida con $instalador desde $iso ($modo)"
+log1="out/instalar-$sufijo-1-live.log"
 arrancar "$log1" -cdrom "$iso" -boot d -fw_cfg "name=opt/nuxai/autoinstalar,file=$conf"
 for ((i = 0; i < limite; i += 5)); do
   if grep -qa "NUXAI-INSTALL-FAIL" "$log1"; then
@@ -140,7 +151,7 @@ echo "OK: instalación terminada en ~${i}s."
 fi
 
 echo "== Fase 2: arranque del disco instalado ($modo)"
-log2="out/instalar-$modo-2-disco.log"
+log2="out/instalar-$sufijo-2-disco.log"
 arrancar "$log2" -boot c
 sleep 2
 # Escribe la frase LUKS cuando el initramfs la pide por la consola serie.
