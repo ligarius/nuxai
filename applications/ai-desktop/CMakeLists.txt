@@ -7,11 +7,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Network Qml Quick Test)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Network Qml Quick Test)
 
 # Avisos como errores (docs/development/standards.md).
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
+# Núcleo sin interfaz: cliente del gateway y red cerrada para QML.
 add_library(nuxai-asistente-nucleo STATIC
   src/nucleo/sse.cpp
   src/nucleo/http.cpp
@@ -21,9 +22,25 @@ add_library(nuxai-asistente-nucleo STATIC
 target_include_directories(nuxai-asistente-nucleo PUBLIC src)
 target_link_libraries(nuxai-asistente-nucleo PUBLIC Qt6::Core Qt6::Network Qt6::Qml)
 
+# Conversación y QML (en recursos: el QML nunca se lee de rutas escribibles).
+add_library(nuxai-asistente-app STATIC src/conversacion.cpp)
+target_include_directories(nuxai-asistente-app PUBLIC src)
+target_link_libraries(nuxai-asistente-app PUBLIC nuxai-asistente-nucleo Qt6::Gui Qt6::Quick)
+qt_add_resources(nuxai-asistente-app "qml"
+  PREFIX "/qt/qml/Nuxai/Asistente"
+  BASE qml
+  FILES qml/Asistente.qml
+)
+
+add_executable(nuxai-asistente src/main.cpp)
+target_link_libraries(nuxai-asistente PRIVATE nuxai-asistente-app)
+install(TARGETS nuxai-asistente RUNTIME DESTINATION bin)
+
 enable_testing()
-add_executable(prueba_nucleo tests/prueba_nucleo.cpp tests/gateway_falso.h)
-target_include_directories(prueba_nucleo PRIVATE tests)
-target_link_libraries(prueba_nucleo PRIVATE nuxai-asistente-nucleo Qt6::Quick Qt6::Test)
-add_test(NAME prueba_nucleo COMMAND prueba_nucleo)
-set_tests_properties(prueba_nucleo PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+foreach(prueba prueba_nucleo prueba_ventana)
+  add_executable(${prueba} tests/${prueba}.cpp tests/gateway_falso.h)
+  target_include_directories(${prueba} PRIVATE tests)
+  target_link_libraries(${prueba} PRIVATE nuxai-asistente-app Qt6::Test)
+  add_test(NAME ${prueba} COMMAND ${prueba})
+  set_tests_properties(${prueba} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endforeach()
