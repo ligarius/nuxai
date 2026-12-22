@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Instalar Nuxai
+Name[en]=Install Nuxai
+Comment=Instala Nuxai en este equipo (disco cifrado con LUKS2)
+Comment[en]=Install Nuxai on this computer (LUKS2-encrypted disk)
+Exec=/usr/lib/nuxai/nuxai-instalar-grafico
+Icon=/usr/share/nuxai/logo.png
+Terminal=false
+Categories=System;

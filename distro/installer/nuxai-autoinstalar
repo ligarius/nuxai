@@ -28,8 +28,15 @@ conf="$(mktemp /run/nuxai-autoinstalar.XXXXXX)"
 chmod 0600 "$conf"
 cat "$fuente" >"$conf"
 
+# INSTALADOR=calamares: la prueba del instalador gráfico (issue #93). Calamares
+# se maneja por accesibilidad, como lo haría una persona (calamares-desatendido).
+instalador=(/usr/sbin/nuxai-instalar "$conf")
+if grep -qx 'INSTALADOR=calamares' "$conf"; then
+  instalador=(/usr/lib/nuxai/calamares-desatendido "$conf")
+fi
+
 decir "NUXAI-INSTALL-START"
-if /usr/sbin/nuxai-instalar "$conf" 2>&1 | while IFS= read -r l; do decir "$l"; done; [ "${PIPESTATUS[0]}" -eq 0 ]; then
+if "${instalador[@]}" 2>&1 | while IFS= read -r l; do decir "$l"; done; [ "${PIPESTATUS[0]}" -eq 0 ]; then
   rm -f "$conf"
   decir "NUXAI-INSTALL-OK"
   # --force: sin parar servicios uno a uno. Si no, casper pide al apagar
