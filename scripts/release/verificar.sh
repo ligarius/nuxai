@@ -28,7 +28,11 @@ fi
 t="$(mktemp -d)"
 trap 'rm -rf "$t"' EXIT
 export GNUPGHOME="$t/gpg"
-mkdir -m 0700 "$GNUPGHOME"
+# mkdir y chmod por separado: en Git Bash para Windows "mkdir -m" falla y
+# chmod no aplica permisos POSIX. La carpeta es temporal y solo guarda la
+# llave pública, así que se sigue aunque chmod no pueda (gpg solo avisa).
+mkdir "$GNUPGHOME"
+chmod 0700 "$GNUPGHOME" 2>/dev/null || true
 gpg --batch --quiet --import "$publica" 2>/dev/null
 estado="$(gpg --batch --status-fd 1 --verify "$dir/SHA256SUMS.gpg" "$dir/SHA256SUMS" 2>"$t/gpg.log")" || {
   cat "$t/gpg.log" >&2
