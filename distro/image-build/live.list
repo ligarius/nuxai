@@ -23,6 +23,7 @@ snapper                # snapshots antes y después de cada operación de APT (A
 # Instaladores de la imagen live: nuxai-instalar (texto, desatendido) y
 # Calamares (gráfico, issue #93); los dos terminan con nuxai-post-instalar.
 calamares              # instalador gráfico; configuración en distro/installer/calamares
+rsync                  # unpackfs de Calamares copia el sistema con rsync (sin él: "rsync failed with error code 127")
 squashfs-tools         # unsquashfs: copia el sistema al disco
 python3-pyatspi        # calamares-desatendido: la prueba de la VM maneja Calamares por accesibilidad
 at-spi2-core           # bus de accesibilidad (at-spi-bus-launcher) para esa prueba
