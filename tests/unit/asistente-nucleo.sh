@@ -26,7 +26,9 @@ if [ "${NUXAI_FORMATEAR:-0}" = 1 ]; then montaje=rw; fi
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq >/dev/null
   apt-get install -y -qq --no-install-recommends cmake g++ make clang-format \
-    qt6-base-dev qt6-declarative-dev qml6-module-qtquick >/dev/null
+    qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
+    qml6-module-qtquick-window >/dev/null
   echo "[asistente] $(g++ --version | head -n1); Qt $(dpkg-query -W -f "\${Version}" qt6-base-dev); $(clang-format --version)"
   mapfile -t fuentes < <(find /src/src /src/tests -name "*.cpp" -o -name "*.h" | sort)
   if [ "$NUXAI_FORMATEAR" = 1 ]; then
@@ -39,5 +41,6 @@ if [ "${NUXAI_FORMATEAR:-0}" = 1 ]; then montaje=rw; fi
   cmake --build /tmp/b -j"$(nproc)" >/tmp/build.log 2>&1 || { cat /tmp/build.log; echo "[asistente] FALLA: compilación"; exit 1; }
   echo "[asistente] OK: compila con -Wall -Wextra -Wpedantic -Werror"
   QT_QPA_PLATFORM=offscreen /tmp/b/prueba_nucleo
+  QT_QPA_PLATFORM=offscreen /tmp/b/prueba_ventana
   echo "[asistente] todo correcto"
 '

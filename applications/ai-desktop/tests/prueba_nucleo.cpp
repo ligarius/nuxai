@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "gateway_falso.h"
 #include "nucleo/cliente_gateway.h"
 #include "nucleo/http.h"
 #include "nucleo/red_cerrada.h"
@@ -36,36 +37,6 @@ QByteArray delta(const QString& texto) {
     QJsonObject o{{"choices", QJsonArray{choice}}};
     return "data: " + QJsonDocument(o).toJson(QJsonDocument::Compact) + "\n\n";
 }
-
-// Gateway falso: responde una sola petición con los bytes dados, en trozos.
-class GatewayFalso : public QObject {
-    Q_OBJECT
-public:
-    explicit GatewayFalso(const QString& ruta, QList<QByteArray> respuesta, QObject* padre = nullptr)
-        : QObject(padre), respuesta_(std::move(respuesta)) {
-        QLocalServer::removeServer(ruta);
-        servidor_.listen(ruta);
-        connect(&servidor_, &QLocalServer::newConnection, this, [this] {
-            auto* s = servidor_.nextPendingConnection();
-            connect(s, &QLocalSocket::readyRead, this, [this, s] {
-                peticion_ += s->readAll();
-                if (!peticion_.contains("\r\n\r\n") || enviada_) return;
-                enviada_ = true;
-                for (const auto& t : respuesta_) {
-                    s->write(t);
-                    s->flush();
-                }
-                s->disconnectFromServer();
-            });
-        });
-    }
-    QByteArray peticion_;
-
-private:
-    QLocalServer servidor_;
-    QList<QByteArray> respuesta_;
-    bool enviada_ = false;
-};
 
 }  // namespace
 
@@ -134,7 +105,7 @@ void PruebaNucleo::cliente_stream_completo() {
     const QByteArray cuerpo = delta("La capital ") + delta("es Santiago.") + "data: [DONE]\n\n";
     QByteArray resp = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({cuerpo});
     // En tres trozos de red, partiendo cabeceras y cuerpo.
-    GatewayFalso gw(ruta, {resp.left(20), resp.mid(20, 70), resp.mid(90)});
+    GatewayFalso gw(ruta, {{"/v1/chat/completions", {resp.left(20), resp.mid(20, 70), resp.mid(90)}}});
     GatewayClient c(ruta, "token-de-prueba");
     QSignalSpy frag(&c, &GatewayClient::fragment);
     QSignalSpy fin(&c, &GatewayClient::finished);
@@ -152,8 +123,9 @@ void PruebaNucleo::cliente_error_http_con_codigo() {
     const QString ruta = dir.filePath("gw.sock");
     const QByteArray json =
         R"({"error":{"message":"no hay modelo","type":"server_error","code":"model_not_installed"}})";
-    GatewayFalso gw(ruta, {"HTTP/1.1 503 Service Unavailable\r\nContent-Length: " + QByteArray::number(json.size()) +
-                           "\r\n\r\n" + json});
+    GatewayFalso gw(ruta, {{"/v1/chat/completions",
+                            {"HTTP/1.1 503 Service Unavailable\r\nContent-Length: " + QByteArray::number(json.size()) +
+                             "\r\n\r\n" + json}}});
     GatewayClient c(ruta, "t");
     QSignalSpy fallo(&c, &GatewayClient::failed);
     c.send({{"user", "hola"}});
@@ -167,7 +139,8 @@ void PruebaNucleo::cliente_error_dentro_del_stream() {
     const QByteArray cuerpo = delta("algo") +
                               R"(data: {"error":{"message":"cortado","type":"server_error","code":"engine_error"}})"
                               "\n\n";
-    GatewayFalso gw(ruta, {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({cuerpo})});
+    GatewayFalso gw(ruta, {{"/v1/chat/completions",
+                            {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({cuerpo})}}});
     GatewayClient c(ruta, "t");
     QSignalSpy fallo(&c, &GatewayClient::failed);
     QSignalSpy fin(&c, &GatewayClient::finished);
@@ -182,7 +155,7 @@ void PruebaNucleo::cliente_corte_sin_done() {
     const QString ruta = dir.filePath("gw.sock");
     QByteArray resp = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
     resp += QByteArray::number(delta("hola").size(), 16) + "\r\n" + delta("hola") + "\r\n";
-    GatewayFalso gw(ruta, {resp});
+    GatewayFalso gw(ruta, {{"/v1/chat/completions", {resp}}});
     GatewayClient c(ruta, "t");
     QSignalSpy fallo(&c, &GatewayClient::failed);
     c.send({{"user", "hola"}});
@@ -194,7 +167,8 @@ void PruebaNucleo::cliente_json_invalido() {
     QTemporaryDir dir;
     const QString ruta = dir.filePath("gw.sock");
     GatewayFalso gw(ruta,
-                    {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({"data: {no es json\n\n"})});
+                    {{"/v1/chat/completions",
+                      {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({"data: {no es json\n\n"})}}});
     GatewayClient c(ruta, "t");
     QSignalSpy fallo(&c, &GatewayClient::failed);
     c.send({{"user", "hola"}});
@@ -205,14 +179,16 @@ void PruebaNucleo::cliente_json_invalido() {
 void PruebaNucleo::cliente_envia_token_y_stream() {
     QTemporaryDir dir;
     const QString ruta = dir.filePath("gw.sock");
-    GatewayFalso gw(ruta, {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({"data: [DONE]\n\n"})});
+    GatewayFalso gw(ruta,
+                    {{"/v1/chat/completions",
+                      {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunked({"data: [DONE]\n\n"})}}});
     GatewayClient c(ruta, "token-de-prueba");
     QSignalSpy fin(&c, &GatewayClient::finished);
     c.send({{"user", "hola \"con\" comillas"}});
     QVERIFY(fin.wait(5000));
-    QVERIFY(gw.peticion_.startsWith("POST /v1/chat/completions HTTP/1.1\r\n"));
-    QVERIFY(gw.peticion_.contains("\r\nAuthorization: Bearer token-de-prueba\r\n"));
-    const QByteArray cuerpo = gw.peticion_.mid(gw.peticion_.indexOf("\r\n\r\n") + 4);
+    QVERIFY(gw.peticiones_.value(0).startsWith("POST /v1/chat/completions HTTP/1.1\r\n"));
+    QVERIFY(gw.peticiones_.value(0).contains("\r\nAuthorization: Bearer token-de-prueba\r\n"));
+    const QByteArray cuerpo = gw.peticiones_.value(0).mid(gw.peticiones_.value(0).indexOf("\r\n\r\n") + 4);
     const auto o = QJsonDocument::fromJson(cuerpo).object();
     QCOMPARE(o.value("stream").toBool(), true);
     QCOMPARE(o.value("messages").toArray().at(0).toObject().value("content").toString(),
