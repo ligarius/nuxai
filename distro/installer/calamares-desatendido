@@ -5,8 +5,9 @@ de instalación gráfica en QEMU (issue #93).
 Solo lo llama nuxai-autoinstalar cuando la VM de prueba recibe por fw_cfg una
 configuración con INSTALADOR=calamares; en hardware real no se ejecuta.
 Abre Calamares como root en un labwc sin pantalla (backend headless) con su
-propio bus de sesión y su bus de accesibilidad, y pulsa los mismos botones y
-rellena los mismos campos que una persona. No toca la configuración de
+propio bus de sesión y su bus de accesibilidad, busca botones y campos por
+accesibilidad, pulsa los botones y teclea en los campos con el teclado
+virtual de Wayland (wtype), como una persona. No toca la configuración de
 Calamares: lo que se instala es lo que instalaría una persona.
 
 Uso: calamares-desatendido <instalar.conf>
@@ -122,7 +123,19 @@ def marcado(o, pyatspi):
 
 
 def escribir(o, texto):
-    o.queryEditableText().setTextContents(texto)
+    """Escribe como una persona: foco en el campo y teclas por el teclado
+    virtual de Wayland (wtype). Calamares solo reacciona a lo tecleado; si se
+    cambia el texto por accesibilidad, no habilita "Next"."""
+    for _ in range(3):
+        o.queryComponent().grabFocus()
+        time.sleep(0.5)
+        subprocess.run(["wtype", "-M", "ctrl", "a", "-m", "ctrl", "-k", "BackSpace"], check=True)
+        # -s 300: sin esa pausa labwc pierde la primera tecla (carga del mapa).
+        subprocess.run(["wtype", "-s", "300", texto], check=True)
+        time.sleep(0.5)
+        if o.queryText().characterCount == len(texto):
+            return
+    raise RuntimeError("el campo no recibió el texto tecleado")
 
 
 def siguiente(raiz, pyatspi):
@@ -233,6 +246,8 @@ def sesion(conf_ruta):
     labwc = subprocess.Popen(
         ["labwc", "-s", "calamares -d"], env=entorno, stdout=registro, stderr=subprocess.STDOUT
     )
+    # wtype se conecta al labwc sin pantalla (primer socket del XDG_RUNTIME_DIR).
+    os.environ["WAYLAND_DISPLAY"] = "wayland-0"
     try:
         conducir(conf)
     finally:

@@ -29,7 +29,7 @@ if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo);
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq >/dev/null
   apt-get install -y -qq --no-install-recommends calamares python3-yaml python3-jsonschema \
-    labwc qt6-wayland python3-pyatspi at-spi2-core dbus-bin dbus-daemon >/dev/null
+    labwc qt6-wayland python3-pyatspi at-spi2-core dbus-bin dbus-daemon wtype >/dev/null
   cp -a /repo/distro/installer/calamares/. /etc/calamares/
   cp -a /repo/distro/branding/usr/share/nuxai /usr/share/
   python3 - <<PY

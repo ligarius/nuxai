@@ -26,3 +26,4 @@ calamares              # instalador gráfico; configuración en distro/installer
 squashfs-tools         # unsquashfs: copia el sistema al disco
 python3-pyatspi        # calamares-desatendido: la prueba de la VM maneja Calamares por accesibilidad
 at-spi2-core           # bus de accesibilidad (at-spi-bus-launcher) para esa prueba
+wtype                  # teclado virtual de Wayland: la misma prueba teclea en los campos
