@@ -152,6 +152,9 @@ jobs:
           tests/integration/conversar-vm.sh bios
           cat out/conversar/resultado.txt
 
+      - name: Instalar con Calamares (UEFI, Secure Boot y TPM)
+        run: NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh sb
+
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb
 

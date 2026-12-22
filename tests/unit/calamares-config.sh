@@ -7,6 +7,7 @@
 #      su archivo de configuración;
 #   3. el disco sigue el ADR 0007 igual que nuxai-instalar: LUKS2 marcado por
 #      defecto, /boot ext4 sin cifrar, btrfs con @, @home, @snapshots, @var_log;
+#      sin particionado manual y sin aceptar usuarios que ya existen;
 #   4. local-first: sin geoip, sin comprobación de internet, sin uploadServer;
 #   5. Calamares carga la configuración y la marca sin errores (pantalla
 #      virtual offscreen, 40 s).
@@ -94,6 +95,27 @@ instalar = open("/repo/distro/installer/nuxai-instalar").read()
 for nombre in ("@home", "@snapshots", "@var_log"):
     assert nombre in instalar, nombre
 ok("disco: LUKS2 marcado por defecto, /boot ext4 sin cifrar, btrfs con los mismos subvolúmenes que nuxai-instalar")
+# Sin particionado manual: allí no se aplica partitionLayout y la instalación
+# fallaría en nuxai-post-instalar después de tocar el disco (sin /boot aparte
+# o con raíz no btrfs). Borrar, reemplazar y "junto a" sí usan el layout.
+if p.get("allowManualPartitioning") is not False:
+    falla("partition.conf permite particionado manual (sin /boot ni btrfs garantizados)")
+else:
+    ok("sin particionado manual: siempre se usa el layout con /boot y btrfs")
+
+# Nombres de usuario que ya existen en la imagen: Calamares crearía un usuario
+# y un grupo con ese nombre y fallaría después de copiar el sistema.
+prohibidos = set(confs["users"]["user"]["forbidden_names"])
+existentes = set()
+for linea in open("/repo/integrations/systemd/nuxai-sysusers.conf"):
+    campos = linea.split()
+    if len(campos) >= 2 and campos[0] in ("u", "g", "u!") and not campos[0].startswith("#"):
+        existentes.add(campos[1])
+faltan = sorted(existentes - prohibidos)
+if faltan:
+    falla("users.conf acepta nombres que ya existen en la imagen: " + ", ".join(faltan))
+else:
+    ok(f"users.conf rechaza los {len(existentes)} usuarios y grupos de nuxai-sysusers.conf")
 
 # 4. Local-first.
 w = confs["welcome"]
