@@ -308,7 +308,9 @@ fn remote_construct(out: &str) -> Option<String> {
     // destino va entre `<` y `>` o es una tira sin espacios.
     while let Some(p) = lower[from..].find("![") {
         let start = from + p;
-        if let Some(mid) = lower[start..].find("](") {
+        // Una línea en blanco acaba el párrafo, y con él la imagen posible.
+        let paragraph = lower[start..].split("\n\n").next().unwrap_or("");
+        if let Some(mid) = paragraph.find("](") {
             let rest = lower[start + mid + 2..].trim_start_matches([' ', '\t']);
             let dest = if let Some(inner) = rest.strip_prefix('<') {
                 // Sin `>` de cierre no es un destino válido.
@@ -480,8 +482,40 @@ fn guard_keeps_harmless_markup() {
 }
 
 #[test]
+fn guard_keeps_code_that_looks_like_an_image() {
+    // `vec![` y `#![` contienen `![`, y `//` parecía una URL remota: el filtro
+    // borraba el resto de la respuesta.
+    for text in [
+        "```rust\nlet v = vec![1, 2, 3]; // suma\nlet s: i32 = v.iter().sum();\n```\nFin.",
+        "#![allow(unused)]\nfn main() {}\n// fin",
+        "assert![x]\nhttps://ubuntu.com es la web",
+        "let v = vec![1];\n\nMira la [web](https://ubuntu.com).",
+        "let v = vec![1];\r\n\r\nMira la [web](https://ubuntu.com).",
+    ] {
+        let mut rng = Rng::new(11);
+        assert_eq!(guard_all(&[text.to_string()]), text);
+        assert_eq!(guard_all(&split(&mut rng, text)), text);
+    }
+}
+
+#[test]
+fn guard_never_drops_long_code() {
+    let code = format!("let v = vec![1];\n{}FIN", "suma(); // paso\n".repeat(600));
+    let mut rng = Rng::new(12);
+    let out = guard_all(&split(&mut rng, &code));
+    // Pasado el máximo retenido se separa el `![`; el texto llega entero.
+    assert_eq!(out.replace("! [", "!["), code);
+}
+
+#[test]
+fn guard_separates_code_from_a_later_link() {
+    let out = guard_all(&["vec![1]; // uno\nver [web](https://ubuntu.com)".to_string()]);
+    assert_eq!(out, "vec! [1]; // uno\nver [web](https://ubuntu.com)");
+}
+
+#[test]
 fn guard_caps_held_text_for_every_opener() {
-    for opener in ["![", "<img", "<iframe", "<object"] {
+    for opener in ["![x](https://evil.example/", "<img", "<iframe", "<object"] {
         let mut g = OutputGuard::new();
         let long = format!("{opener} {}", "a".repeat(5000));
         assert_eq!(g.push(&long), BLOCKED_CONTENT, "{opener}");
