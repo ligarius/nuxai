@@ -109,7 +109,28 @@ El instalador **borra el disco** indicado y crea:
 
 GRUB queda para BIOS y para UEFI con shim (Secure Boot), y snapper con la configuración `root` (snapshot antes y después de cada operación de APT). Las claves del archivo de configuración están al principio de `distro/installer/nuxai-instalar`.
 
-El instalador gráfico (Calamares) llega en una tarea aparte con el mismo esquema.
+### Instalador gráfico (Calamares)
+
+En la sesión live, el icono **Instalar Nuxai** (escritorio y menú Sistema) abre Calamares 3.3.14 con la configuración propia de `distro/installer/calamares/` (no la de Lubuntu, que usa dracut). Lo que cambia respecto de `nuxai-instalar`:
+
+- "Cifrar el sistema" viene **marcado** y usa LUKS2; sin frase no se puede seguir.
+- El esquema de particiones es el mismo (EFI 512 MiB si el equipo arranca con UEFI, `/boot` ext4 2 GiB sin cifrar, resto LUKS2 con btrfs y los mismos cuatro subvolúmenes). Diferencia: con BIOS, Calamares usa tabla MBR sin partición EFI; con UEFI, GPT sin partición de arranque BIOS. El sistema instalado arranca solo con el firmware con el que se instaló.
+- Sin geolocalización, sin comprobación de internet y sin envío de registros: Calamares no abre conexiones.
+- Los pasos finales (quitar lo de la imagen live, snapper sobre `@snapshots`, initramfs, GRUB con shim firmado) los hace `/usr/lib/nuxai/nuxai-post-instalar`, el mismo script que usa `nuxai-instalar`.
+
+La prueba de la configuración (esquemas del paquete, disco del ADR 0007, local-first y arranque de Calamares sin pantalla):
+
+```sh
+tests/unit/calamares-config.sh
+```
+
+La instalación completa con Calamares se prueba en QEMU como la desatendida, con `INSTALADOR=calamares` en la configuración por fw_cfg:
+
+```sh
+NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh bios
+```
+
+`nuxai-autoinstalar` llama entonces a `/usr/lib/nuxai/calamares-desatendido`, que abre Calamares como root en un labwc sin pantalla y lo maneja por accesibilidad (AT-SPI, `python3-pyatspi`): elige "borrar disco", comprueba que el cifrado viene marcado, escribe la frase, el usuario y la contraseña, confirma la instalación y espera la página final. No cambia la configuración de Calamares. Con `CONSOLA_SERIE=1` en esa misma configuración, `nuxai-post-instalar` deja la consola en ttyS0 para que la prueba escriba la frase LUKS. El conductor solo existe en la imagen live y `nuxai-post-instalar` lo borra del sistema instalado.
 
 ### Instalación desatendida en VM
 
