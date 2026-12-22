@@ -57,6 +57,8 @@ private slots:
     void sin_modelo_al_enviar();
     void sin_servicio();
     void ventana_texto_plano_y_sin_red();
+    void sin_acceso_no_lo_borra_health();
+    void borrador_se_guarda_si_esta_ocupado();
 };
 
 void PruebaVentana::estado_inicial_desde_health() {
@@ -159,6 +161,42 @@ void PruebaVentana::ventana_texto_plano_y_sin_red() {
     for (auto* m : mensajes()) QCOMPARE(m->property("textFormat").toInt(), 0);
     QCOMPARE(mensajes().at(1)->property("text").toString(), hostil);
     QVERIFY(!espia.waitForNewConnection(1000));
+}
+
+void PruebaVentana::sin_acceso_no_lo_borra_health() {
+    QTemporaryDir dir;
+    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")}});
+    Conversation c(dir.filePath("gw.sock"), "");
+    c.setNoAccess();
+    c.refreshState();
+    QTest::qWait(500);
+    QCOMPARE(c.state(), QString("sin-acceso"));
+    QCOMPARE(gw.peticiones_.size(), 0);
+}
+
+void PruebaVentana::borrador_se_guarda_si_esta_ocupado() {
+    QTemporaryDir dir;
+    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")},
+                                              {"/v1/models", modelos({"qwen3.5-2b"})},
+                                              {"/v1/chat/completions", stream({"ok"})}});
+    Conversation c(dir.filePath("gw.sock"), "t");
+    QQmlApplicationEngine motor;
+    installClosedNetwork(&motor);
+    motor.rootContext()->setContextProperty("asistente", &c);
+    motor.load(QUrl("qrc:/qt/qml/Nuxai/Asistente/Asistente.qml"));
+    auto* ventana = qobject_cast<QQuickWindow*>(motor.rootObjects().value(0));
+    QVERIFY(ventana);
+    auto* entrada = ventana->findChild<QQuickItem*>("entrada");
+    QVERIFY(entrada);
+    entrada->setProperty("text", "primera");
+    QMetaObject::invokeMethod(ventana, "enviar");
+    QCOMPARE(entrada->property("text").toString(), QString());
+    // Mientras responde, la segunda pregunta no se envía ni se pierde.
+    entrada->setProperty("text", "segunda");
+    QMetaObject::invokeMethod(ventana, "enviar");
+    QCOMPARE(entrada->property("text").toString(), QString("segunda"));
+    QCOMPARE(c.rowCount(), 2);
+    QTRY_COMPARE_WITH_TIMEOUT(c.state(), QString("listo"), 5000);
 }
 
 QTEST_MAIN(PruebaVentana)

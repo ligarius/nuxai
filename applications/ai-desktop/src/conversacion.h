@@ -32,7 +32,9 @@ public:
     // Sin token legible (la cuenta no está en el grupo nuxai).
     void setNoAccess();
 
-    Q_INVOKABLE void send(const QString& text);
+    // Devuelve false si no se envió (vacío, ocupado o sin acceso): la
+    // interfaz conserva entonces el borrador.
+    Q_INVOKABLE bool send(const QString& text);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void refreshState();
 

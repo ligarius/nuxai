@@ -27,8 +27,8 @@ ApplicationWindow {
 
     function enviar() {
         if (entrada.text.trim().length === 0) return;
+        if (!asistente.send(entrada.text)) return;
         modo = "ventana";
-        asistente.send(entrada.text);
         entrada.text = "";
     }
 

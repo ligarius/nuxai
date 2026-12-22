@@ -49,9 +49,9 @@ void Conversation::setState(const QString& state, const QString& error) {
 
 void Conversation::setNoAccess() { setState(QStringLiteral("sin-acceso")); }
 
-void Conversation::send(const QString& text) {
+bool Conversation::send(const QString& text) {
     const QString pregunta = text.trimmed();
-    if (pregunta.isEmpty() || client_.busy() || state_ == QLatin1String("sin-acceso")) return;
+    if (pregunta.isEmpty() || client_.busy() || state_ == QLatin1String("sin-acceso")) return false;
     beginInsertRows({}, int(messages_.size()), int(messages_.size()) + 1);
     messages_.append({QStringLiteral("user"), pregunta});
     messages_.append({QStringLiteral("assistant"), QString()});
@@ -66,6 +66,7 @@ void Conversation::send(const QString& text) {
     setState(QStringLiteral("respondiendo"));
     loadingPoll_.start();
     client_.send(contexto);
+    return true;
 }
 
 void Conversation::cancel() {
@@ -83,6 +84,9 @@ void Conversation::cancel() {
 }
 
 void Conversation::refreshState() {
+    // Sin token no hay nada que preguntar: /health no pide token y taparía
+    // el aviso de acceso.
+    if (state_ == QLatin1String("sin-acceso")) return;
     if (health_.state() != QLocalSocket::UnconnectedState) return;
     healthParser_ = HttpResponseParser();
     healthBody_.clear();
