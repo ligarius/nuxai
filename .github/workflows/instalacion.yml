@@ -1,5 +1,5 @@
 # Instala la ISO sin intervención en QEMU (BIOS y UEFI + Secure Boot + TPM,
-# con LUKS2) y prueba la vuelta atrás tras una actualización rota (#7, #54).
+# con LUKS2), también con el instalador gráfico, y prueba la vuelta atrás tras una actualización rota (#7, #54).
 # Con KVM tarda unos 10 min: corre cada noche, a mano y en los PR que tocan la imagen,
 # el instalador o el rollback (un cambio en distro/ puede romper la instalación).
 # Todas las acciones van fijadas por SHA; el comentario indica la versión.
@@ -92,6 +92,11 @@ jobs:
             sudo udevadm control --reload-rules
             sudo udevadm trigger --name-match=kvm
           fi
+
+      # Instalador gráfico (#93): Calamares manejado por accesibilidad, con la
+      # misma comprobación del disco instalado (LUKS2, btrfs, IA, zram).
+      - name: Instalar con Calamares (BIOS)
+        run: NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh bios
 
       - name: Instalar con BIOS
         run: tests/installation/instalar-iso-qemu.sh bios
@@ -214,6 +219,9 @@ jobs:
         run: |
           tests/integration/conversar-vm.sh bios
           cat out/conversar/resultado.txt
+
+      - name: Instalar con Calamares (UEFI, Secure Boot y TPM)
+        run: NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh sb
 
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb

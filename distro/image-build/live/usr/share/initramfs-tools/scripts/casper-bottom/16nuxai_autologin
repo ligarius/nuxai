@@ -29,4 +29,14 @@ if [ -f "$conf" ] && [ -f /root/usr/share/wayland-sessions/lxqt-wayland.desktop 
 	sed -i 's/^Session=$/Session=lxqt-wayland.desktop/' "$conf"
 fi
 
+# Icono "Instalar Nuxai" en el escritorio del usuario live (casper crea su
+# carpeta personal desde /etc/skel después de este paso). Solo afecta a la
+# sesión live: /root es la capa de escritura en memoria.
+lanzador=/root/usr/share/applications/nuxai-instalar.desktop
+if [ -f "$lanzador" ]; then
+	mkdir -p /root/etc/skel/Desktop
+	cp "$lanzador" /root/etc/skel/Desktop/
+	chmod 0755 /root/etc/skel/Desktop/nuxai-instalar.desktop
+fi
+
 log_end_msg
