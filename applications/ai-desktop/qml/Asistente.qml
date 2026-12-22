@@ -58,7 +58,12 @@ ApplicationWindow {
             model: asistente
             Accessible.role: Accessible.List
             Accessible.name: qsTr("Conversación")
-            onCountChanged: positionViewAtEnd()
+            // Sigue la respuesta mientras crece, salvo que la persona haya
+            // subido a leer algo anterior; vuelve a seguirla al bajar al final.
+            property bool seguir: true
+            onMovementEnded: seguir = atYEnd
+            onCountChanged: if (seguir) positionViewAtEnd()
+            onContentHeightChanged: if (seguir) positionViewAtEnd()
             delegate: Text {
                 objectName: "mensaje"
                 required property string rol

@@ -59,6 +59,7 @@ private slots:
     void ventana_texto_plano_y_sin_red();
     void sin_acceso_no_lo_borra_health();
     void borrador_se_guarda_si_esta_ocupado();
+    void respuesta_larga_queda_a_la_vista();
 };
 
 void PruebaVentana::estado_inicial_desde_health() {
@@ -197,6 +198,31 @@ void PruebaVentana::borrador_se_guarda_si_esta_ocupado() {
     QCOMPARE(entrada->property("text").toString(), QString("segunda"));
     QCOMPARE(c.rowCount(), 2);
     QTRY_COMPARE_WITH_TIMEOUT(c.state(), QString("listo"), 5000);
+}
+
+void PruebaVentana::respuesta_larga_queda_a_la_vista() {
+    QStringList trozos;
+    for (int i = 0; i < 80; ++i) trozos << QString("línea %1\n").arg(i);
+    QTemporaryDir dir;
+    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")},
+                                              {"/v1/models", modelos({"qwen3.5-2b"})},
+                                              {"/v1/chat/completions", stream(trozos)}});
+    Conversation c(dir.filePath("gw.sock"), "t");
+    QQmlApplicationEngine motor;
+    installClosedNetwork(&motor);
+    motor.rootContext()->setContextProperty("asistente", &c);
+    motor.load(QUrl("qrc:/qt/qml/Nuxai/Asistente/Asistente.qml"));
+    auto* ventana = qobject_cast<QQuickWindow*>(motor.rootObjects().value(0));
+    QVERIFY(ventana);
+    auto* entrada = ventana->findChild<QQuickItem*>("entrada");
+    auto* lista = ventana->findChild<QQuickItem*>("lista");
+    QVERIFY(entrada && lista);
+    entrada->setProperty("text", "dame 80 líneas");
+    QMetaObject::invokeMethod(ventana, "enviar");
+    QTRY_COMPARE_WITH_TIMEOUT(c.state(), QString("listo"), 5000);
+    // La respuesta es más alta que la lista y su final debe verse.
+    QTRY_VERIFY_WITH_TIMEOUT(lista->property("contentHeight").toReal() > lista->height(), 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(lista->property("atYEnd").toBool(), 2000);
 }
 
 QTEST_MAIN(PruebaVentana)
