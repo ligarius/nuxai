@@ -55,51 +55,102 @@ impl OutputGuard {
     }
 
     fn push_inner(&mut self, out: &mut String) {
-        loop {
-            match find_opener(&self.held) {
+        while let Some(start) = find_opener(&self.held) {
+            out.push_str(&self.held[..start]);
+            self.held.drain(..start);
+            if self.held.starts_with(MD_IMAGE) {
+                let verdict = judge_image(&self.held, false);
+                if verdict == Verdict::Wait {
+                    if self.held.chars().count() <= MAX_HELD {
+                        return;
+                    }
+                    if unfinished_target_is_remote(&self.held) {
+                        self.held.clear();
+                        self.emit(out, BLOCKED_CONTENT);
+                        return;
+                    }
+                    self.apply(out, Verdict::Break);
+                } else {
+                    self.apply(out, verdict);
+                }
+                continue;
+            }
+            // <etiqueta ...>
+            match self.held.find('>').map(|p| p + 1) {
+                Some(end) => {
+                    // Si la construcción no es remota pero dentro empieza
+                    // otra (`<video ![x](...`), se suelta solo hasta esa
+                    // otra y se vuelve a mirar desde ahí.
+                    let inner = find_opener(&self.held[1..end]).map(|p| p + 1);
+                    let cut = match inner {
+                        Some(q) if !is_remote(&self.held[..end].to_ascii_lowercase()) => q,
+                        _ => end,
+                    };
+                    let construct: String = self.held.drain(..cut).collect();
+                    let piece = neutralize_tag(&construct);
+                    self.emit(out, &piece);
+                }
                 None => {
-                    // Nada sospechoso, salvo quizá un prefijo al final ("!", "<im").
-                    let keep = partial_opener_len(&self.held);
-                    let cut = self.held.len() - keep;
-                    out.push_str(&self.held[..cut]);
-                    self.held.drain(..cut);
+                    if self.held.chars().count() > MAX_HELD {
+                        self.held.clear();
+                        self.emit(out, BLOCKED_CONTENT);
+                    }
                     return;
                 }
-                Some(start) => {
-                    out.push_str(&self.held[..start]);
-                    self.held.drain(..start);
-                    match construct_end(&self.held) {
-                        Some(end) => {
-                            // Si la construcción no es remota pero dentro empieza
-                            // otra (`<video ![x](...`), se suelta solo hasta esa
-                            // otra y se vuelve a mirar desde ahí.
-                            let inner = find_opener(&self.held[1..end]).map(|p| p + 1);
-                            let cut = match inner {
-                                Some(q) if !is_remote(&self.held[..end].to_ascii_lowercase()) => q,
-                                _ => end,
-                            };
-                            let construct: String = self.held.drain(..cut).collect();
-                            let piece = neutralize(&construct);
-                            self.emit(out, &piece);
-                        }
-                        None => {
-                            if self.held.chars().count() > MAX_HELD {
-                                self.held.clear();
-                                self.emit(out, BLOCKED_CONTENT);
-                            }
-                            return;
-                        }
-                    }
-                }
+            }
+        }
+        // Nada sospechoso, salvo quizá un prefijo al final ("!", "<im").
+        let cut = self.held.len() - partial_opener_len(&self.held);
+        out.push_str(&self.held[..cut]);
+        self.held.drain(..cut);
+    }
+
+    /// Aplica lo decidido sobre el `![` con el que empieza lo retenido.
+    fn apply(&mut self, out: &mut String, verdict: Verdict) {
+        match verdict {
+            Verdict::Wait => {}
+            Verdict::Text => {
+                self.held.drain(..MD_IMAGE.len());
+                out.push_str(MD_IMAGE);
+            }
+            Verdict::Break => {
+                self.held.drain(..MD_IMAGE.len());
+                out.push_str("! [");
+            }
+            Verdict::Pass(end) => {
+                out.push_str(&self.held[..end]);
+                self.held.drain(..end);
+            }
+            Verdict::Block(end) => {
+                self.held.drain(..end);
+                self.emit(out, BLOCKED_IMAGE);
             }
         }
     }
 
     /// Termina la respuesta y devuelve lo retenido, ya neutralizado.
     pub fn finish(&mut self) -> String {
-        let rest = std::mem::take(&mut self.held);
         let mut out = String::new();
-        self.emit(&mut out, &neutralize(&rest));
+        while let Some(start) = find_opener(&self.held) {
+            out.push_str(&self.held[..start]);
+            self.held.drain(..start);
+            if self.held.starts_with(MD_IMAGE) {
+                let verdict = judge_image(&self.held, true);
+                self.apply(&mut out, verdict);
+            } else {
+                // Etiqueta sin cerrar, o cerrada tras soltar un `![` anterior.
+                let end = self.held.find('>').map_or(self.held.len(), |p| p + 1);
+                let inner = find_opener(&self.held[1..end]).map(|p| p + 1);
+                let cut = match inner {
+                    Some(q) if !is_remote(&self.held[..end].to_ascii_lowercase()) => q,
+                    _ => end,
+                };
+                let construct: String = self.held.drain(..cut).collect();
+                let piece = neutralize_tag(&construct);
+                self.emit(&mut out, &piece);
+            }
+        }
+        out.push_str(&std::mem::take(&mut self.held));
         self.remember(&out);
         out
     }
@@ -144,31 +195,92 @@ fn partial_opener_len(text: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// Dónde termina la construcción que empieza en el byte 0, si ya está completa.
-fn construct_end(text: &str) -> Option<usize> {
-    if text.starts_with(MD_IMAGE) {
-        // ![alt](url "título") — se busca el ")" que cierra tras "](".
-        let mid = text.find("](")?;
-        let close = text[mid + 2..].find(')')?;
-        Some(mid + 2 + close + 1)
-    } else {
-        // <etiqueta ...>
-        text.find('>').map(|p| p + 1)
+/// Qué hacer con un `![` retenido.
+#[derive(Debug, PartialEq, Eq)]
+enum Verdict {
+    /// Todavía no se sabe.
+    Wait,
+    /// No es una imagen (`vec![1, 2]` en Rust): se suelta tal cual.
+    Text,
+    /// No está claro dónde acaba el texto alternativo: se separa en `! [`,
+    /// que nunca es una imagen, y no se pierde nada.
+    Break,
+    /// Imagen local completa hasta ese byte.
+    Pass(usize),
+    /// Imagen remota hasta ese byte.
+    Block(usize),
+}
+
+/// Decide sobre el `![` del byte 0. Con `last`, no llegará más texto.
+///
+/// Una imagen en línea es `![alt](destino)` dentro de un mismo párrafo: si
+/// antes de completarse hay una línea en blanco, ya no puede serlo
+/// (CommonMark). Solo se interpreta un `alt` sencillo; con corchetes, barras
+/// invertidas, código o etiquetas dentro, el cierre depende del renderizador.
+fn judge_image(text: &str, last: bool) -> Verdict {
+    let paragraph = paragraph_end(text);
+    let scope = &text[..paragraph.unwrap_or(text.len())];
+    let Some(mid) = scope.find("](") else {
+        return if last || paragraph.is_some() {
+            Verdict::Text
+        } else {
+            Verdict::Wait
+        };
+    };
+    if scope[MD_IMAGE.len()..mid].contains(['[', ']', '\\', '`', '<']) {
+        return Verdict::Break;
+    }
+    let target = mid + 2;
+    let remote = |to: usize| is_remote(&scope[target..to].to_ascii_lowercase());
+    match scope[target..].find(')') {
+        Some(close) if remote(target + close) => Verdict::Block(target + close + 1),
+        // Un destino local con estos caracteres puede no ser válido, y dentro
+        // empezar otra imagen.
+        Some(close) if scope[target..target + close].contains(['[', '<', '`', '\\']) => {
+            Verdict::Break
+        }
+        Some(close) => Verdict::Pass(target + close + 1),
+        None if paragraph.is_some() => Verdict::Text,
+        None if !last => Verdict::Wait,
+        None if remote(scope.len()) => Verdict::Block(scope.len()),
+        None => Verdict::Text,
     }
 }
 
-fn neutralize(construct: &str) -> String {
+/// ¿El `![alt](` retenido ya apunta fuera, aunque falte el `)`?
+fn unfinished_target_is_remote(text: &str) -> bool {
+    text.find("](")
+        .is_some_and(|mid| is_remote(&text[mid + 2..].to_ascii_lowercase()))
+}
+
+/// Byte donde acaba el párrafo: el salto de línea al que sigue una línea vacía
+/// o solo con espacios.
+fn paragraph_end(text: &str) -> Option<usize> {
+    text.match_indices('\n').map(|(i, _)| i).find(|&i| {
+        text[i + 1..]
+            .trim_start_matches([' ', '\t', '\r'])
+            .starts_with('\n')
+    })
+}
+
+/// Reemplaza una etiqueta de [`TAGS`] con URL remota. Si abarcaba un fin de
+/// párrafo lo conserva: sin él, el texto de antes y el de después se unirían.
+fn neutralize_tag(construct: &str) -> String {
     let lower = construct.to_ascii_lowercase();
     if !is_remote(&lower) {
         return construct.to_string();
     }
-    if lower.starts_with(MD_IMAGE) || lower.starts_with("<img") {
-        BLOCKED_IMAGE.to_string()
-    } else if TAGS.iter().any(|t| lower.starts_with(t)) {
-        BLOCKED_EMBED.to_string()
+    let blocked = if lower.starts_with("<img") {
+        BLOCKED_IMAGE
     } else {
-        construct.to_string()
-    }
+        BLOCKED_EMBED
+    };
+    let gap = if paragraph_end(construct).is_some() {
+        "\n\n"
+    } else {
+        ""
+    };
+    format!("{blocked}{gap}")
 }
 
 /// ¿Lleva la construcción una URL que el cliente iría a buscar fuera?
@@ -178,8 +290,8 @@ fn neutralize(construct: &str) -> String {
 /// trata `\` como `/` (WHATWG), y CommonMark y HTML decodifican entidades
 /// (`&#47;`, `&sol;`). Cuenta como remota si, sin tabuladores ni saltos, tiene
 /// dos barras seguidas de cualquier tipo (`://`, `//host`, `\\host`), usa
-/// `data:` (puede traer SVG con más referencias) o una entidad numérica o de
-/// barra. Bloquear de más una imagen local rara es aceptable; dejar pasar una
+/// `data:` (puede traer SVG con más referencias), un esquema `http:` o
+/// `https:`, o una entidad numérica, de barra, de dos puntos o de espacio. Bloquear de más una imagen local rara es aceptable; dejar pasar una
 /// remota, no.
 fn is_remote(lower: &str) -> bool {
     let compact: String = lower
@@ -191,7 +303,13 @@ fn is_remote(lower: &str) -> bool {
         .chars()
         .zip(compact.chars().skip(1))
         .any(|(a, b)| slash(a) && slash(b));
+    let unescaped = compact.replace('\\', "");
     double_slash
+        || unescaped.contains("http:")
+        || unescaped.contains("https:")
+        || ["&colon", "&tab", "&newline"]
+            .iter()
+            .any(|e| compact.contains(e))
         || compact.contains("data:")
         || compact.contains("&#")
         || compact.contains("&sol")
@@ -257,8 +375,16 @@ mod tests {
     #[test]
     fn caps_held_text() {
         let mut g = OutputGuard::new();
-        let long = format!("![{}", "a".repeat(MAX_HELD + 10));
+        let long = format!("<img {}", "a".repeat(MAX_HELD + 10));
         assert_eq!(g.push(&long), BLOCKED_CONTENT);
         assert_eq!(g.finish(), "");
+        // Un `![` sin destino no se borra: se separa para que no sea imagen.
+        let mut g = OutputGuard::new();
+        let tail = "a".repeat(MAX_HELD + 10);
+        assert_eq!(g.push(&format!("![{tail}")), format!("! [{tail}"));
+        // Con un destino remoto sin cerrar, sí se bloquea.
+        let mut g = OutputGuard::new();
+        let long = format!("![x](https://evil.example/{tail}");
+        assert_eq!(g.push(&long), BLOCKED_CONTENT);
     }
 }
