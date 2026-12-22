@@ -86,7 +86,8 @@ def buscar(raiz, pyatspi, rol, nombre=None, contiene=None):
             if ROLES.get(o.getRoleName(), o.getRoleName()) != ROLES.get(rol, rol):
                 continue
             n = o.name or ""
-            if nombre is not None and n != nombre:
+            # Sin distinguir mayúsculas: Calamares escribe "Install Now".
+            if nombre is not None and n.casefold() != nombre.casefold():
                 continue
             if contiene is not None and contiene.lower() not in n.lower():
                 continue
@@ -203,7 +204,7 @@ def conducir(conf):
 
     pulsar(esperar(app, pyatspi, "push button", "Install")[0])
     # prompt-install: true -> diálogo de confirmación.
-    pulsar(esperar(app, pyatspi, "push button", "Install now")[0])
+    pulsar(esperar(app, pyatspi, "push button", "Install Now")[0])
     decir("instalando")
 
     fin = time.time() + TIEMPO_INSTALAR
