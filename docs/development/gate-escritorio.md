@@ -28,11 +28,11 @@ Comando: `NUXAI_MOTOR=docker NUXAI_REPETICIONES=2 NUXAI_CA_EXTRA=/root/.ccr/ca-b
 
 El job `Gate de escritorio (Tauri frente a QML, medición)` del CI repite la medición con 3 repeticiones y deja la tabla en el resumen del job: esa es la cifra que cuenta.
 
-Lectura: con esta interfaz, QML usa unos 160 MiB menos de PSS y dibuja su primer cuadro en menos de la mitad del tiempo. La primera repetición de cada app es más lenta (bibliotecas aún fuera de la caché). La elección la hace Liga en el ADR de arquitectura de AI Desktop; esta página solo da la medición.
+Lectura: con esta interfaz, QML usa unos 160 MiB menos de PSS y dibuja su primer cuadro en menos de la mitad del tiempo. La primera repetición de cada app es más lenta (bibliotecas aún fuera de la caché). Liga eligió QML para el asistente el 2026-12-16; la decisión va como ADR propuesto en el PR [#199](https://github.com/ligarius/nuxai/pull/199). Esta página solo da la medición.
 
-## Con 8 GB como base (#194, propuesto)
+## Con 8 GB como base
 
-Si la beta pide 8 GB (ADR propuesto en [#194](https://github.com/ligarius/nuxai/issues/194)), la diferencia de PSS medida (unos 160–200 MiB) es alrededor del 2–2,5 % de la RAM del equipo base, frente al 4–5 % en 4 GB: deja de ser decisiva. Lo que sigue a favor de QML sin cambiar con la RAM es el primer render (menos de la mitad del tiempo en las dos mediciones) y que comparte Qt con LXQt. A favor de Tauri pesan el ecosistema web (React, componentes de chat y Markdown ya hechos) y que la interfaz es la misma que podría servir fuera de Nuxai (plataforma primero, decisión de Liga del 2026-12-16). Esa elección la hace Liga; esta página no la recomienda sin la medición en la VM.
+La beta pide 8 GB ([ADR 0032](../decisions/0032-beta-con-8-gb.md), aceptado): la diferencia de PSS medida (unos 160–200 MiB) es alrededor del 2–2,5 % de la RAM del equipo base, frente al 4–5 % en 4 GB: deja de ser decisiva. Lo que sigue a favor de QML sin cambiar con la RAM es el primer render (menos de la mitad del tiempo en las dos mediciones) y que comparte Qt con LXQt. A favor de Tauri pesan el ecosistema web (React, componentes de chat y Markdown ya hechos) y que la interfaz es la misma que podría servir fuera de Nuxai (plataforma primero, decisión de Liga del 2026-12-16). Con esta lectura Liga eligió QML (ver arriba); la medición en la VM sigue pendiente.
 
 ## Límites
 
@@ -43,4 +43,4 @@ Si la beta pide 8 GB (ADR propuesto en [#194](https://github.com/ligarius/nuxai/
 
 ## Verificaciones pendientes
 
-- Medir en la VM de 8 GB (referencia propuesta en #194) y en la de 4 GB, con Nuxai instalado, en reposo y con el motor cargado (criterio de aceptación de #138): instalar el binario Tauri y `qml-qt6` en la VM por un disco virtio, como hace `tests/performance/oom-comparar-vm.sh` con systemd-oomd, y ejecutar `smem -t -k -c "name pss"` con cada app abierta 120 s.
+- Medir en la VM de 8 GB (referencia del ADR 0032) y en la de 4 GB, con Nuxai instalado, en reposo y con el motor cargado (criterio de aceptación de #138): instalar el binario Tauri y `qml-qt6` en la VM por un disco virtio, como hace `tests/performance/oom-comparar-vm.sh` con systemd-oomd, y ejecutar `smem -t -k -c "name pss"` con cada app abierta 120 s.
