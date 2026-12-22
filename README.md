@@ -94,9 +94,9 @@ Dos equipos con la misma RAM rinden distinto. En el primer arranque, Nuxai medir
 
 ## Seguridad y privacidad
 
-La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Estas son las reglas que cada servicio de IA debe cumplir para entrar; el gateway y el motor ya las cumplen en lo que les toca, con pruebas en el CI.
+La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Estas son las reglas que cada servicio de IA debe cumplir para entrar; el gateway y el motor ya cumplen en lo que les toca las de usuario propio, sandbox de systemd y red, con pruebas en el CI. **Los perfiles AppArmor propios todavía no existen**: llegan antes de la beta.
 
-- **Ningún componente de IA corre como root.** Cada servicio tiene usuario propio, perfil AppArmor y sandbox de systemd.
+- **Ningún componente de IA corre como root.** Cada servicio tiene usuario propio y sandbox de systemd, y en la beta tendrá además su perfil AppArmor.
 - **Local-first verificable.** Los servicios arrancan con la red denegada; el gateway y el motor escuchan solo en sockets Unix; una prueba de egreso en el CI falla ante cualquier conexión no autorizada ([ADR 0014](docs/decisions/0014-politica-de-red-y-modo-offline.md)).
 - **Sin telemetría.** Nada se envía sin que lo pidas. La nube solo se usa con permiso explícito y aviso.
 - **El contenido externo es dato, nunca instrucción.** Un documento o una página web no puede darle órdenes a un agente; hay pruebas de *prompt injection* en el CI.
@@ -111,7 +111,7 @@ El orden de trabajo lo manda la **ruta demo** ([ADR 0029](docs/decisions/0029-ru
 
 | Hito | Qué se podrá hacer | Estado |
 | --- | --- | --- |
-| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: primera release firmada publicada ([v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1)); falta que otra persona la verifique. Admisión del gateway, gate de escritorio y arranque en frío en revisión |
+| M1 | Instalar Nuxai desde una ISO firmada y conversar con el modelo local sin red, con un asistente mínimo | En curso: primera release firmada publicada ([v0.1.0-m1](https://github.com/ligarius/nuxai/releases/tag/v0.1.0-m1)); falta que otra persona la verifique, el asistente mínimo ([#182](https://github.com/ligarius/nuxai/issues/182)), el instalador gráfico ([#93](https://github.com/ligarius/nuxai/issues/93); hoy se instala por línea de órdenes con un archivo de configuración), decidir el manejo de la falta de memoria ([#137](https://github.com/ligarius/nuxai/issues/137)) y publicar los resultados ([#183](https://github.com/ligarius/nuxai/issues/183)). Admisión del gateway, gate de escritorio y arranque en frío en revisión. Todo lo medido hasta hoy es en VM, no en un equipo real |
 | M2 | Dictar y escuchar respuestas en voz alta, todo local | Pendiente |
 | M3 | Preguntar por tus documentos y recibir respuestas con referencias | Pendiente |
 | M4 | Actualizar con vuelta atrás probada, nube opcional con tu clave y arranque dual | Pendiente |
@@ -142,7 +142,7 @@ Lo que ya existe en `main`:
 - Pruebas de egreso, de escucha y de *prompt injection* en el CI, y una prueba que conversa con el modelo en Nuxai instalado, sin red, en VMs de 4 y 8 GB ([PR #128](https://github.com/ligarius/nuxai/pull/128) y [PR #133](https://github.com/ligarius/nuxai/pull/133), con las cifras medidas).
 - Controles en el CI: coherencia de los ADR (ningún documento cita uno reemplazado), `cargo audit`, lista de dependencias aprobadas del gateway y pruebas adversariales de sus filtros.
 - La [especificación maestra](docs/product/especificacion-maestra.md) versionada en el repo.
-- Las decisiones de arquitectura escritas como ADR, del 0001 al 0032. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados; el 0032 (beta con 8 GB como mínimo y edición lite de 4 GB después) también está aceptado; el 0030 (llave de firma en software hasta tener un token) está propuesto.
+- Las decisiones de arquitectura escritas como ADR, del 0001 al 0033. Los de la revisión externa (0023–0028: varias cuentas por equipo, voz y OCR por el gateway, admisión, cifrado en reposo, egreso supervisado y arranque medido) están aceptados y se implementan en sus sprints. El 0029 (ruta demo y alcance de la beta) y el 0031 (plataforma primero: el AI Core es el producto y la ISO su vehículo de referencia) están aceptados; el 0032 (beta con 8 GB como mínimo y edición lite de 4 GB después) también está aceptado, igual que el 0033 (el asistente en Qt 6/QML); el 0030 (llave de firma en software hasta tener un token) está propuesto.
 
 Lo que todavía no hay: interfaz de IA, proveedor cloud y cifras medidas en hardware real. Ninguna cifra se publicará sin una medición reproducible.
 
