@@ -172,5 +172,23 @@ CONF
   codigo=$(pedir)
   if [ "$codigo" = 200 ]; then ok "tras parar, la siguiente petición responde 200"; else falla "rearranque: $codigo"; diagnostico; fi
 
+  # 7. Si el núcleo mata al motor por falta de memoria (SIGKILL), la
+  # siguiente petición lo vuelve a arrancar (#186: con OOMScoreAdjust=1000
+  # el motor murió y la recarga falló).
+  pid=$(pgrep -x llama-server || true)
+  if [ -z "$pid" ]; then
+    falla "no hay llama-server que matar tras el rearranque"; diagnostico
+  else
+    kill -KILL "$pid"
+    for _ in $(seq 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+    sleep 1
+    codigo=$(pedir)
+    if [ "$codigo" = 200 ] && pgrep -x llama-server >/dev/null; then
+      ok "tras matar el motor con SIGKILL, la siguiente petición lo arranca y responde 200"
+    else
+      falla "tras SIGKILL del motor: $codigo $(head -c 300 /tmp/resp)"; diagnostico
+    fi
+  fi
+
   [ "$fallas" -eq 0 ] || exit 1
 '
