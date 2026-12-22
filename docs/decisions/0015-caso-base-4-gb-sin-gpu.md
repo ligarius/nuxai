@@ -1,6 +1,6 @@
 # ADR 0015: El equipo de 4 GB sin GPU es el caso base
 
-- Estado: propuesto
+- Estado: rechazado (2026-12-16, Liga): la beta pide 8 GB y los 4 GB pasan a la edición lite ([ADR 0032](0032-beta-con-8-gb.md), aceptado)
 - Fecha: 2026-12-10
 - Issue: #60
 
