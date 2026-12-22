@@ -57,6 +57,19 @@ if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo);
     falla "verificar.sh rechaza una release buena"; cat "$t/ver.log"
   fi
 
+  # Git Bash para Windows: "mkdir -m 0700" falla y chmod no aplica permisos
+  # POSIX. Se simula con un mkdir y un chmod que fallan con -m o con 0700.
+  mkdir "$t/win"
+  printf "%s\n" "#!/bin/bash" "for a in \"\$@\"; do case \"\$a\" in -m*) echo \"mkdir: -m no soportado\" >&2; exit 1;; esac; done" "exec /usr/bin/mkdir \"\$@\"" >"$t/win/mkdir"
+  printf "%s\n" "#!/bin/bash" "echo \"chmod: no soportado\" >&2" "exit 1" >"$t/win/chmod"
+  /usr/bin/chmod +x "$t/win/mkdir" "$t/win/chmod"
+  if env -u GNUPGHOME PATH="$t/win:$PATH" /repo/scripts/release/verificar.sh "$rel" "$t/publica.asc" >"$t/ver-win.log" 2>&1 \
+    && grep -q "^OK: firma válida" "$t/ver-win.log"; then
+    ok "verificar.sh funciona sin mkdir -m ni chmod (Git Bash)"
+  else
+    falla "verificar.sh se corta sin mkdir -m ni chmod"; cat "$t/ver-win.log"
+  fi
+
   cp -a "$rel" "$t/alterada"
   printf x >>"$t/alterada/nuxai-20261210-amd64.iso"
   if env -u GNUPGHOME /repo/scripts/release/verificar.sh "$t/alterada" "$t/publica.asc" >/dev/null 2>&1; then

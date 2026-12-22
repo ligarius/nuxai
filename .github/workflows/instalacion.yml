@@ -14,6 +14,7 @@ on:
       - "tests/installation/rollback-test.sh"
       - "tests/performance/**"
       - "tests/integration/oom-escritorio.sh"
+      - "tests/integration/conversar-*"
       - "integrations/systemd/**"
       - "services/**"
       - "Cargo.lock"
@@ -106,13 +107,53 @@ jobs:
       - name: Presupuesto de RAM (ADR 0018)
         run: tests/performance/comprobar-presupuesto.sh out/ram-vm/resultado.txt
 
+      # Modelo inicial (#115) con revisión fijada; conversar-vm.sh comprueba
+      # su SHA-256 antes de usarlo. Se guarda entre ejecuciones.
+      - name: Recuperar el modelo inicial
+        id: cache-modelo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/modelos
+          key: modelo-qwen3.5-2b-q4km-aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+
+      - name: Descargar el modelo inicial
+        if: steps.cache-modelo.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p out/modelos
+          curl -fsSL --retry 3 -o out/modelos/Qwen3.5-2B-Q4_K_M.gguf \
+            https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf
+          echo "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223  out/modelos/Qwen3.5-2B-Q4_K_M.gguf" | sha256sum -c -
+
+      - name: Guardar el modelo inicial
+        if: steps.cache-modelo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/modelos
+          key: modelo-qwen3.5-2b-q4km-aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+
+      - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 4 GB, #125)
+        env:
+          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
+        run: |
+          tests/integration/conversar-vm.sh bios
+          cat out/conversar/resultado.txt
+
+      # El runner tiene 16 GB: cabe la VM de 8 GB, el otro equipo de referencia.
+      - name: Conversar con el modelo en Nuxai instalado, sin red (BIOS, 8 GB, #131)
+        env:
+          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
+          NUXAI_RAM_MB: "8192"
+        run: |
+          tests/integration/conversar-vm.sh bios
+          cat out/conversar/resultado.txt
+
       - name: Instalar con UEFI, Secure Boot y TPM
         run: tests/installation/instalar-iso-qemu.sh sb
 
       - name: Registros de la consola serie
         if: failure()
         run: |
-          for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log; do
+          for f in out/instalar-*.log out/rollback-*.log out/ram-vm/serie.log out/conversar/serie.log; do
             [ -f "$f" ] || continue
             echo "== $f"; tail -n 200 "$f"
           done

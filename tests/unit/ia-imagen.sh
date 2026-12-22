@@ -28,13 +28,27 @@ esperar /usr/lib/sysusers.d/nuxai.conf 644
 for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
   esperar "/usr/lib/systemd/system/$u" 644
 done
+# Instalador del modelo inicial (ADR 0022, #124).
+esperar /usr/libexec/nuxai/nuxai-modelo 755
+[ "$(readlink "$raiz/usr/bin/nuxai-modelo" || true)" = /usr/libexec/nuxai/nuxai-modelo ] \
+  || falla "/usr/bin/nuxai-modelo no apunta a /usr/libexec/nuxai/nuxai-modelo"
+for u in nuxai-modelo.socket nuxai-modelo@.service; do
+  esperar "/usr/lib/systemd/system/$u" 644
+done
+esperar /usr/lib/nuxai/modelo-inicial.conf 644
+a="$(sed -n 's/^NUXAI_MODELO=.*\///p' "$raiz/etc/nuxai/motor.conf" 2>/dev/null)"
+b="$(sed -n 's/^ARCHIVO=//p' "$raiz/usr/lib/nuxai/modelo-inicial.conf" 2>/dev/null)"
+if [ -z "$a" ] || [ "$a" != "$b" ]; then
+  falla "motor.conf ($a) y modelo-inicial.conf ($b) no hablan del mismo archivo"
+fi
 dropin=/usr/lib/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf
 esperar "$dropin" 644
 esperar /etc/nuxai/motor.conf 644
 esperar /var/lib/nuxai/modelos 755
 
 # Habilitadas: el gateway y el socket del motor. El motor y su puente, no.
-for h in multi-user.target.wants/nuxai-ai-core.service sockets.target.wants/nuxai-motor.socket; do
+for h in multi-user.target.wants/nuxai-ai-core.service sockets.target.wants/nuxai-motor.socket \
+  sockets.target.wants/nuxai-modelo.socket; do
   [ -L "$raiz/etc/systemd/system/$h" ] || falla "no está habilitada: $h"
 done
 if find "$raiz/etc/systemd/system" -name 'nuxai-motor.service' -o -name 'nuxai-motor-proxy.service' | grep -q .; then

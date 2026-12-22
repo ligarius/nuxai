@@ -32,6 +32,8 @@ El CI es el juez, no el agente. En cada PR:
 | Pruebas unitarias e integración, con cobertura mínima en código nuevo | Lógica incorrecta |
 | Verificación de dependencias | Paquetes inventados o con nombre parecido a uno real (*slopsquatting*) |
 | Escaneo de seguridad (CodeQL, gitleaks, `cargo audit`, `pip-audit`, `npm audit`) | Vulnerabilidades y secretos |
+
+Estado del CI (2026-12-15): CodeQL, gitleaks y `cargo audit` (workflow `Auditoría de dependencias`, también semanal) corren hoy. `pip-audit` y `npm audit` se añaden en la tarea que cree el primer `uv.lock` o `package-lock.json`. La cobertura mínima todavía no se mide: #141.
 | Archivos de bloqueo obligatorios (`Cargo.lock`, `uv.lock`, `package-lock.json`) | Versiones que cambian solas |
 
 ### Dependencias nuevas
@@ -39,7 +41,7 @@ El CI es el juez, no el agente. En cada PR:
 Las alucinaciones de paquetes son un riesgo de seguridad: alguien puede registrar el nombre inventado con código malicioso. Por eso:
 
 - Toda dependencia nueva se declara en el PR, con enlace a su repositorio oficial.
-- El CI rechaza dependencias que no estén en la lista aprobada (`docs/development/dependencias-aprobadas.md`, se crea en S0-06) hasta que una persona las revise.
+- El CI rechaza dependencias que no estén en la [lista aprobada](dependencias-aprobadas.md) hasta que una persona las revise (job `Dependencias aprobadas`; hoy cubre el `Cargo.lock`).
 - Se prefieren paquetes de Ubuntu o crates/paquetes con mantenimiento activo y muchos usuarios.
 
 ## Capa 5. Revisión independiente

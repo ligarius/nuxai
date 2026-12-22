@@ -30,13 +30,13 @@ Estado: **Cumple** · **Parcial** · **Falta**.
 
 | Punto | Estado | Evidencia del repo | Hueco | Acción |
 |---|---|---|---|---|
-| 1. Capa de cómputo | Parcial | V: ADR 0011 propuesto con tabla de paquetes (H4); #48, #52, #53 abiertas. V: CPU sin AVX2 carga `sse42` (H2) | Sin decisión; sin prueba de inferencia sin AVX2; sin prueba de "sin backend acelerado cae a CPU"; P: módulos NVIDIA del archivo firmados por Canonical; NPU sin userspace en el archivo (H8) | Decidir #48 con Vulkan + CPU para la beta (ADR 0016); #68 inferencia sin AVX2; criterio de caída a CPU en #48; NPU fuera (ya en S21) |
+| 1. Capa de cómputo | Parcial | V: ADR 0011 (el día de la auditoría, en propuesta; aceptado el 2026-12-11) con tabla de paquetes (H4); #48, #52, #53 abiertas. V: CPU sin AVX2 carga `sse42` (H2) | Sin decisión; sin prueba de inferencia sin AVX2; sin prueba de "sin backend acelerado cae a CPU"; P: módulos NVIDIA del archivo firmados por Canonical; NPU sin userspace en el archivo (H8) | Decidir #48 con Vulkan + CPU para la beta (ADR 0016); #68 inferencia sin AVX2; criterio de caída a CPU en #48; NPU fuera (ya en S21) |
 | 2. Presupuestos de recursos | Falta | V: ninguna cifra de RAM en `docs/`; solo "presupuesto de RAM de Tauri" en S8 sin número | Sin método, sin cifras, sin límites por unidad, sin protección del escritorio frente al OOM | ADR 0018 (#64); medición en #61 desde S2 |
 | 3. Carga bajo demanda | Falta | V: ADR 0009 dice "un solo motor activo por defecto", sin obligarlo ni definir descarga | Sin descarga por inactividad, sin estado "cargando", `--models-max` por defecto es 4 (H3) | ADR 0019 (#67) |
 | 4. Reversibilidad | Parcial | V: ADR 0003 (APT + snapshots); #54 prueba de rollback escrita antes de implementarla; método en ADR 0007 (#4) | El estándar pide rollback probado en CI antes de tener ISO; #54 depende de #5 (la ISO). Sin snapshot antes de cambiar driver o motor | Recomendación al hilo del S3: correr #54 primero sobre la VM de desarrollo con btrfs + snapper (H: `snapper` 0.10.6 y `btrfs-progs` 6.17.1 existen; `grub-btrfs` no). No se crea issue para no duplicar #54 |
 | 5. Modelos | Parcial | V: ADR 0013 propuesto (caché por SHA-256, fuente permitida, cuota, licencia); #57 | Formatos seguros (nunca pickle) no están en el ADR; "ningún modelo grande en la ISO" solo en el roadmap, sin prueba | #70 amplía #57; límite de tamaño en el job de la ISO |
 | 6. Recomendación por medición | Falta | V: `spec.md` define perfiles por especificación ("desde 8 GB", "GPU dedicada") | Sin bench, sin etiquetas, sin cifras | ADR 0020 (#69); umbrales con datos de #52 |
-| 7. Local-first verificable | Parcial | V: ADR 0014 propuesto (`IPAddressDeny=any`, modo offline, aviso); #55, #56. V: `servicios-base.sh` comprueba con `ss` en la VM que solo escucha udp/68 | La prueba de escucha no corre en el CI; ningún documento dice "sin telemetría" (`grep -rni telemetr docs` sin resultados) | #65 escucha en CI; "Sin telemetría" ya entra en CLAUDE.md (#74); añadirlo a `spec.md` en #51 |
+| 7. Local-first verificable | Parcial | V: ADR 0014 (el día de la auditoría, en propuesta; aceptado el 2026-12-12) (`IPAddressDeny=any`, modo offline, aviso); #55, #56. V: `servicios-base.sh` comprueba con `ss` en la VM que solo escucha udp/68 | La prueba de escucha no corre en el CI; ningún documento dice "sin telemetría" (`grep -rni telemetr docs` sin resultados) | #65 escucha en CI; "Sin telemetría" ya entra en CLAUDE.md (#74); añadirlo a `spec.md` en #51 |
 | 8. Agentes | Parcial (planificado) | V: ADR 0005; roadmap S12–S14 (solo lectura antes de S14, manifiesto estático, registro, corpus en CI) | Corpus de prompt injection en S4 sin issue; ADR de sandbox aún no existe (S12, correcto por fase) | #66 corpus en S4. Las tareas de S12+ se crean al iniciar el sprint (regla del roadmap) |
 | 9. IA implícita antes que agentes | Parcial | V: STT y TTS en S10 (ADR 0012) | No hay OCR; la búsqueda (S17) va después de los agentes; el TTS Piper no está en el archivo (H6) | ADR 0016 (#62) reordena; #71 OCR y motor de TTS |
 | 10. Cadena de suministro | Parcial | V: acciones fijadas por SHA, `permissions: {}`, gitleaks por SHA-256, CodeQL, Dependabot (`ci.yml`, `security.yml`) | Imagen `ubuntu:26.04` por etiqueta, no por digest; sin SBOM, sin build reproducible medido, sin firma de release definida | #73 digest; ADR 0017 (#63) firma, SBOM y reproducibilidad |
@@ -60,7 +60,7 @@ Antipatrones prohibidos:
 
 ## 2. ADR propuestos
 
-Archivos en `docs/decisions/`, todos en estado propuesto:
+Archivos en `docs/decisions/`, todos propuestos el 2026-12-10. Estado al 2026-12-16: Liga aceptó del 0016 al 0020; el 0015 sigue propuesto.
 
 | ADR | Título | Decisión en una línea | Issue |
 |---|---|---|---|
@@ -119,21 +119,36 @@ Jobs que hacen fallar el estándar. Los cuatro existentes son checks requeridos 
 
 ## 5. Verificaciones pendientes
 
-| # | Qué falta comprobar | Comando exacto |
-|---|---|---|
-| P1 | Inferencia real sin AVX2 | `qemu-x86_64 -cpu Nehalem /usr/bin/llama-cli -m modelo.gguf -p hola -n 16 --no-warmup` (modelo fijado por suma; requiere red a la fuente) |
-| P2 | Vulkan acelera en una iGPU real | `llama-bench -m modelo.gguf -dev Vulkan0` frente a `-dev none` en equipo real; antes, `llama-bench --help` para confirmar `-dev` en la versión 8681 |
-| P3 | Los módulos NVIDIA del archivo están firmados por Canonical | `apt-cache search --names-only '^linux-signatures-nvidia.*generic'` y en equipo con Secure Boot: `mokutil --sb-state; modinfo nvidia \| grep -i signer` |
-| P4 | `--sleep-idle-seconds` libera la RAM del modelo | `llama-server -m modelo.gguf --host /run/nuxai/llm.sock --sleep-idle-seconds 30 &` y `grep Pss /proc/$(pgrep llama-server)/smaps_rollup` antes y 40 s después de una petición |
-| P5 | `systemd-oomd` viene activo en una instalación mínima de 26.04 | En la VM: `systemctl is-enabled systemd-oomd; oomctl` |
-| P6 | Directivas de memoria de systemd 259 | `man 5 systemd.resource-control \| grep -nE 'MemoryHigh=\|MemoryMax=\|MemoryLow=\|ManagedOOMMemoryPressure='` |
-| P7 | RAM en reposo del escritorio en la VM de 4 GB | `scripts/setup/create-dev-vm.sh` y en la sesión: `smem -t -k -c "name pss"` tras 120 s de reposo |
-| P8 | `llama-server` acepta un socket heredado de systemd | `llama-server --help \| grep -i -E 'socket\|fd'` |
-| P9 | Endpoint de métricas de `llama-server` | `llama-server --help \| grep -i metrics` |
-| P10 | VRAM por proceso en `fdinfo` de DRM con Mesa y NVIDIA | `grep drm- /proc/<pid>/fdinfo/*` en equipo real |
-| P11 | WebKitGTK (Tauri) cabe en el presupuesto de 4 GB | Medir PSS de una app Tauri mínima en la VM con `smem` (S8) |
-| P12 | Dependabot actualiza digests de imágenes usadas desde scripts | Documentación oficial de Dependabot, ecosistema `docker` |
-| P13 | `tesseract-ocr-spa` 4.1.0 es compatible con `tesseract` 5.5 | `tesseract --list-langs` y OCR de una imagen de prueba en `ubuntu:26.04` |
+| # | Qué falta comprobar | Comando exacto | Estado (2026-12-15) |
+|---|---|---|---|
+| P1 | Inferencia real sin AVX2 | `qemu-x86_64 -cpu Nehalem /usr/bin/llama-cli -m modelo.gguf -p hola -n 16 --no-warmup` (modelo fijado por suma; requiere red a la fuente) | Hecha: #68, PR #120. Job `Inferencia en CPU sin AVX2 (qemu Nehalem)`: carga `libggml-cpu-sse42.so` y genera tokens con un modelo real |
+| P2 | Vulkan acelera en una iGPU real | `llama-bench -m modelo.gguf -dev Vulkan0` frente a `-dev none` en equipo real; antes, `llama-bench --help` para confirmar `-dev` en la versión 8681 | Pendiente, hardware real: #52 |
+| P3 | Los módulos NVIDIA del archivo están firmados por Canonical | `apt-cache search --names-only '^linux-signatures-nvidia.*generic'` y en equipo con Secure Boot: `mokutil --sb-state; modinfo nvidia \| grep -i signer` | Pendiente, hardware real: #52 y #53 |
+| P4 | `--sleep-idle-seconds` libera la RAM del modelo | `llama-server -m modelo.gguf --host /run/nuxai/llm.sock --sleep-idle-seconds 30 &` y `grep Pss /proc/$(pgrep llama-server)/smaps_rollup` antes y 40 s después de una petición | Hecha: #67, PR #119. `--sleep-idle-seconds 5`: PSS 1030 → 16 MiB; el diseño final para el motor con `systemd-socket-proxyd --exit-idle-time` y `StopWhenUnneeded`, probado con systemd 259 (`motor-bajo-demanda.sh`) |
+| P5 | `systemd-oomd` viene activo en una instalación mínima de 26.04 | En la VM: `systemctl is-enabled systemd-oomd; oomctl` | Comprobada: **no**. Nuxai no instala `systemd-oomd` (solo lo recomiendan `ubuntu-desktop` y `gnome-settings-daemon`); el slice usa `MemoryMax` y el OOM del kernel (#64). Decisión en #137 |
+| P6 | Directivas de memoria de systemd 259 | `man 5 systemd.resource-control \| grep -nE 'MemoryHigh=\|MemoryMax=\|MemoryLow=\|ManagedOOMMemoryPressure='` | Pendiente |
+| P7 | RAM en reposo del escritorio en la VM de 4 GB | `scripts/setup/create-dev-vm.sh` y en la sesión: `smem -t -k -c "name pss"` tras 120 s de reposo | Medida en el CI (mediana 495 MiB usados en reposo, `tests/performance/presupuestos.env`); #61 sigue abierta |
+| P8 | `llama-server` acepta un socket heredado de systemd | `llama-server --help \| grep -i -E 'socket\|fd'` | Pendiente |
+| P9 | Endpoint de métricas de `llama-server` | `llama-server --help \| grep -i metrics` | Pendiente |
+| P10 | VRAM por proceso en `fdinfo` de DRM con Mesa y NVIDIA | `grep drm- /proc/<pid>/fdinfo/*` en equipo real | Pendiente, hardware real: #72 |
+| P11 | WebKitGTK (Tauri) cabe en el presupuesto de 4 GB | Medir PSS de una app Tauri mínima en la VM con `smem` (S8) | Primera cifra: WebKitGTK solo, en contenedor (`tests/performance/webkit-pss.sh`, ver abajo). App Tauri en la VM de 4 GB: #138, primera tarea del S8 |
+| P12 | Dependabot actualiza digests de imágenes usadas desde scripts | Documentación oficial de Dependabot, ecosistema `docker` | Pendiente: #73 |
+| P13 | `tesseract-ocr-spa` 4.1.0 es compatible con `tesseract` 5.5 | `tesseract --list-langs` y OCR de una imagen de prueba en `ubuntu:26.04` | Pendiente: #71 |
+
+### Medición de P11 (2026-12-15)
+
+`tests/performance/webkit-pss.sh`: ventana GTK 3 con un WebView de WebKitGTK 4.1 (2.52.6, el motor de Tauri 2 en Linux) mostrando una página local vacía, en labwc sin pantalla dentro de `ubuntu:26.04`, 20 s de reposo. Tres ejecuciones en la sesión de Claude Code y una en el job `PSS de WebKitGTK (P11, medición)` del CI:
+
+| Ejecución | PSS total | Principal (Python + GTK) | `WebKitWebProcess` | `WebKitNetworkProcess` |
+|---|---|---|---|---|
+| Local 1 | 344 MiB | 136 MiB | 184 MiB | 24 MiB |
+| Local 2 | 341 MiB | 134 MiB | 184 MiB | 23 MiB |
+| Local 3 | 341 MiB | 134 MiB | 184 MiB | 24 MiB |
+| CI (runner `ubuntu-24.04`, ejecución 49636069731) | 375 MiB | 144 MiB | 196 MiB | 35 MiB |
+
+La diferencia entre la sesión y el CI (unos 30 MiB) es de máquina: otro procesador y otro kernel del anfitrión. La cifra comparable con la VM es la de #138.
+
+Cómo leerla: es un piso, no la cifra de AI Desktop. Página vacía, sin el sandbox de bubblewrap, renderizado por software (sin GPU), en contenedor y no en la VM, y con Python en lugar del binario de Tauri. Como referencia, el escritorio en reposo usa una mediana de 495 MiB en la VM de 4 GB y el motor con Qwen3.5 2B cargado deja 3230 MiB disponibles (PR #128). La decisión Tauri o Qt/QML se toma con la app Tauri real en la VM (#138).
 
 ## 6. Recorte de alcance (equipo de una persona)
 

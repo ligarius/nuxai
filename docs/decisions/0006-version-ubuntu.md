@@ -9,7 +9,7 @@
 El ADR 0001 eligió Ubuntu LTS como base, con 26.04 como propuesta. Falta fijar la
 versión exacta y comprobar que sus repositorios traen lo que necesita el MVP:
 escritorio LXQt sobre labwc (ADR 0002), portales de Wayland, audio, cifrado,
-contenedores, instalador y runtimes de IA (ADR 0004).
+contenedores, instalador y runtimes de IA (entonces el ADR 0004, hoy reemplazado por el ADR 0009).
 
 ## Decisión
 
@@ -82,7 +82,8 @@ cada versión.
      corriendo como usuario `ollama`, nunca como root (ADR 0005). Se decide en
      el sprint que integre el runtime.
   2. `llama.cpp`, que sí está en universe (8681+dfsg-1), como runtime alternativo
-     ya previsto en el ADR 0004, útil también en equipos sin GPU.
+     ya previsto en el ADR 0004 (reemplazado por el ADR 0009, que lo hace el motor
+     por defecto), útil también en equipos sin GPU.
   - Se descarta el instalador `curl | sh` de Ollama dentro de la imagen: no es
     reproducible ni verificable.
 

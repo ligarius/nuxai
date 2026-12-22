@@ -5,6 +5,9 @@
 # como en la distro, con un GGUF generado (sin descargas ni red), y comprueba:
 #   0. sin el archivo del modelo el gateway responde 503 model_not_installed
 #      sin despertar al motor (drop-in de la distro, #123);
+#   0b. una cuenta del grupo nuxai instala el modelo con `nuxai-modelo
+#      instalar --desde` (ADR 0022): queda de nuxai-modelos, 0644, y el
+#      servicio no queda residente; una cuenta fuera del grupo no puede;
 #   1. al arrancar no hay motor: solo el socket nuxai-motor.socket escucha;
 #   2. la primera petición al gateway arranca el motor y responde 200;
 #   3. con varias peticiones a la vez hay un solo llama-server;
@@ -50,25 +53,28 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
   done
   echo "systemd: $(systemctl --version | head -1), estado $estado"
 
-  s=/repo/integrations/systemd
-  install -D -m 0644 "$s/nuxai-sysusers.conf" /etc/sysusers.d/nuxai.conf
-  systemd-sysusers /etc/sysusers.d/nuxai.conf
-  for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
-    install -D -m 0644 "$s/$u" "/etc/systemd/system/$u"
-  done
-  install -D -m 0644 "$s/motor.conf" /etc/nuxai/motor.conf
-  # Modelo de prueba y una inactividad corta para la prueba. El GGUF se crea
-  # después del paso 0 (sin modelo).
-  install -d -m 0755 /var/lib/nuxai/modelos
+  # Instalación como en la ISO (#123): distro/ia/instalar-ia.sh y sysusers.
+  /repo/distro/ia/instalar-ia.sh / /repo-bin/nuxai-ai-core >/dev/null
+  systemd-sysusers
+  # Modelo de prueba y una inactividad corta para la prueba. El GGUF se
+  # instala con nuxai-modelo después del paso 0 (sin modelo).
   sed -i -e "s|^NUXAI_MODELO=.*|NUXAI_MODELO=/var/lib/nuxai/modelos/prueba.gguf|" \
          -e "s|^NUXAI_MODELO_ID=.*|NUXAI_MODELO_ID=prueba|" \
          -e "s|^NUXAI_CONTEXTO=.*|NUXAI_CONTEXTO=2048|" \
          -e "s|^NUXAI_INACTIVIDAD=.*|NUXAI_INACTIVIDAD=8s|" /etc/nuxai/motor.conf
-  install -D -m 0755 /repo-bin/nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core
-  # El mismo drop-in que lleva la ISO (#123).
-  install -D -m 0644 "$s/nuxai-ai-core.service.d/llama-cpp.conf" /etc/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf
+  python3 -I /repo/tests/fixtures/gguf-minimo.py /tmp/prueba.gguf --embd 1024 --capas 6
+  chmod 0644 /tmp/prueba.gguf
+  cat >/etc/nuxai/modelo-inicial.conf <<CONF
+REPO=prueba/Prueba-GGUF
+REVISION=0000000000000000000000000000000000000000
+ARCHIVO=prueba.gguf
+SHA256=$(sha256sum /tmp/prueba.gguf | cut -d" " -f1)
+LICENCIA=Apache-2.0
+TAMANO_MAXIMO=2147483648
+CONF
+  useradd -m -G nuxai persona
   systemctl daemon-reload
-  systemctl start nuxai-motor.socket nuxai-ai-core.service
+  systemctl start nuxai-motor.socket nuxai-modelo.socket nuxai-ai-core.service
   for _ in $(seq 50); do [ -S /run/nuxai/ai-core/gateway.sock ] && break; sleep 0.1; done
   token=$(cat /run/nuxai/ai-core/token)
   pedir() {
@@ -90,8 +96,27 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
   else
     falla "sin modelo: $codigo $(head -c 300 /tmp/resp)"; diagnostico
   fi
-  python3 -I /repo/tests/fixtures/gguf-minimo.py /var/lib/nuxai/modelos/prueba.gguf --embd 1024 --capas 6
-  chmod 0644 /var/lib/nuxai/modelos/prueba.gguf
+  # 0b. La persona instala el modelo con nuxai-modelo (ADR 0022, #124), sin sudo.
+  if runuser -u persona -- nuxai-modelo instalar --desde /tmp/prueba.gguf >/tmp/modelo.txt 2>&1 \
+    && [ "$(stat -c "%U %a" /var/lib/nuxai/modelos/prueba.gguf)" = "nuxai-modelos 644" ]; then
+    ok "nuxai-modelo instaló el modelo como nuxai-modelos (0644) a pedido de una cuenta del grupo nuxai"
+  else
+    falla "nuxai-modelo: $(cat /tmp/modelo.txt)"; journalctl --no-pager -n 30 -u "nuxai-modelo@*" || true
+  fi
+  if ! runuser -u nobody -- nuxai-modelo estado >/tmp/modelo.txt 2>&1 && grep -q "grupo nuxai" /tmp/modelo.txt; then
+    ok "una cuenta fuera del grupo nuxai no puede usar nuxai-modelo"
+  else
+    falla "nobody pudo usar nuxai-modelo: $(cat /tmp/modelo.txt)"
+  fi
+  # El cliente termina al leer la última línea; la instancia del servicio
+  # sale justo después. Se le dan hasta 10 s para irse. Se busca por usuario:
+  # con -f el patrón coincidiría con la línea de órdenes de este mismo script.
+  for _ in $(seq 1 20); do pgrep -u nuxai-modelos >/dev/null || break; sleep 0.5; done
+  if pgrep -a -u nuxai-modelos; then
+    falla "nuxai-modelo sigue corriendo 10 s después"; systemctl list-units --no-pager --all "nuxai-modelo@*" || true
+  else
+    ok "nuxai-modelo no queda residente"
+  fi
 
   # 1. Sin peticiones no hay motor.
   if [ "$(systemctl is-active nuxai-motor.service || true)" != active ] && ! pgrep -x llama-server >/dev/null; then

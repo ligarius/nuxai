@@ -1,0 +1,40 @@
+# Descarga real del modelo inicial con nuxai-modelo (ADR 0022, #124).
+# Baja 1,2 GB, así que solo corre cuando cambian el instalador o la
+# configuración del modelo, en main y a mano.
+name: Descarga del modelo inicial
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - distro/ia/nuxai-modelo
+      - integrations/systemd/modelo-inicial.conf
+      - tests/integration/modelo-descarga.sh
+      - .github/workflows/modelo-descarga.yml
+  pull_request:
+    paths:
+      - distro/ia/nuxai-modelo
+      - integrations/systemd/modelo-inicial.conf
+      - tests/integration/modelo-descarga.sh
+      - .github/workflows/modelo-descarga.yml
+
+permissions: {}
+
+concurrency:
+  group: modelo-descarga-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  descarga:
+    name: nuxai-modelo descarga y verifica el modelo inicial
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Descargar con nuxai-modelo (revisión fijada, SHA-256, solo hosts de Hugging Face)
+        run: tests/integration/modelo-descarga.sh

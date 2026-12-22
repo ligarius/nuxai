@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nuxai_ai_core::engine::Engine;
 use nuxai_ai_core::engines::llamacpp::LlamaCppEngine;
@@ -25,8 +26,9 @@ async fn start(obedience: Obedience) -> Result<Gateway, Box<dyn std::error::Erro
 }
 
 async fn start_with(engine: Arc<dyn Engine>) -> Result<Gateway, Box<dyn std::error::Error>> {
-    let dir =
-        std::env::temp_dir().join(format!("nuxai-gw-{}-{}", std::process::id(), rand_suffix()));
+    let dir = unique_dir("nuxai-gw");
+    // Un pid reutilizado puede dejar un socket viejo con el mismo nombre.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir)?;
     let socket = dir.join("gateway.sock");
     let listener = UnixListener::bind(&socket)?;
@@ -37,11 +39,14 @@ async fn start_with(engine: Arc<dyn Engine>) -> Result<Gateway, Box<dyn std::err
     Ok(Gateway { socket })
 }
 
-fn rand_suffix() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0)
+/// Directorio para un socket de prueba. Con hilos en paralelo dos llamadas
+/// seguidas tienen que dar nombres distintos.
+fn unique_dir(prefijo: &str) -> PathBuf {
+    // La hora sola puede repetirse entre hilos (AddrInUse en el CI): un
+    // contador del proceso lo hace único por construcción.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    std::env::temp_dir().join(format!("{prefijo}-{}-{n}", std::process::id()))
 }
 
 /// Petición HTTP/1.1 cruda; devuelve (estado, encabezados, cuerpo).
@@ -263,7 +268,7 @@ async fn bad_requests() -> TestResult {
 
 #[tokio::test]
 async fn without_the_model_file_the_api_says_it_is_not_installed() -> TestResult {
-    let dir = std::env::temp_dir().join(format!("nuxai-sin-modelo-{}", rand_suffix()));
+    let dir = unique_dir("nuxai-sin-modelo");
     let engine = LlamaCppEngine::new(dir.join("motor.sock"), "qwen")
         .with_model_file(dir.join("no-existe.gguf"));
     let gw = start_with(Arc::new(engine)).await?;
@@ -288,4 +293,39 @@ async fn without_the_model_file_the_api_says_it_is_not_installed() -> TestResult
         assert_eq!(err["error"]["code"], "model_not_installed");
     }
     Ok(())
+}
+
+/// Las pruebas corren en paralelo: dos gateways que arrancan a la vez no
+/// pueden compartir socket (antes daba AddrInUse de forma intermitente).
+#[test]
+fn concurrent_gateways_get_distinct_sockets() -> TestResult {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(8)
+        .enable_all()
+        .build()?;
+    rt.block_on(async {
+        let mut tareas = Vec::new();
+        for _ in 0..200 {
+            tareas.push(tokio::spawn(async {
+                start(Obedience::TrustedRolesOnly)
+                    .await
+                    .map(|gw| gw.socket)
+                    .map_err(|e| e.to_string())
+            }));
+        }
+        let mut vistos = std::collections::HashSet::new();
+        for tarea in tareas {
+            let socket = tarea.await??;
+            assert!(vistos.insert(socket), "dos gateways con el mismo socket");
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn unique_dir_never_repeats() {
+    let mut vistos = std::collections::HashSet::new();
+    for _ in 0..100_000 {
+        assert!(vistos.insert(unique_dir("nuxai-prueba")), "nombre repetido");
+    }
 }

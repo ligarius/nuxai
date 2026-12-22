@@ -27,6 +27,33 @@ jobs:
         with:
           globs: "**/*.md"
 
+  webkit-pss:
+    name: PSS de WebKitGTK (P11, medición)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ventana WebKitGTK 4.1 mínima en labwc sin pantalla, ubuntu:26.04
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/performance/webkit-pss.sh
+
+  adr:
+    name: Coherencia de ADR
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ningún documento cita un ADR reemplazado ni le da otro estado
+        run: tests/unit/adr-coherencia.sh
+
   shell:
     name: ShellCheck
     runs-on: ubuntu-24.04
@@ -173,6 +200,8 @@ jobs:
         run: tests/unit/presupuesto-ram.sh
       - name: La prueba de presión se para antes de atascar la VM
         run: tests/unit/presion-guardia.sh
+      - name: Las marcas de la consola serie no se cumplen con el eco
+        run: tests/unit/marcas-serie.sh
 
   calamares:
     name: Instalador gráfico (configuración de Calamares)
@@ -216,6 +245,10 @@ jobs:
         env:
           NUXAI_MOTOR: docker
         run: tests/unit/firma.sh
+      - name: Llave pública de releases publicada (huella y subllave vigente)
+        run: tests/unit/llave-publicada.sh
+      - name: Preparar una carpeta de release (preparar.sh)
+        run: tests/unit/preparar-release.sh
 
   marca:
     name: Marca (logo y fondo)
@@ -246,3 +279,5 @@ jobs:
         run: tests/unit/unidades-systemd.sh
       - name: Gateway y motor instalados en la imagen (#123)
         run: tests/unit/ia-imagen.sh
+      - name: nuxai-modelo instala solo el modelo inicial verificado (ADR 0022, #124)
+        run: tests/unit/nuxai-modelo.sh
