@@ -3,6 +3,9 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QObject>
@@ -41,3 +44,13 @@ private:
     QLocalServer servidor_;
     QHash<QByteArray, QList<QByteArray>> respuestas_;
 };
+
+// Respuesta de GET /v1/models con los ids dados (como services/ai-core).
+inline QList<QByteArray> modelos(const QStringList& ids) {
+    QJsonArray data;
+    for (const auto& id : ids) data.append(QJsonObject{{"id", id}, {"object", "model"}});
+    const QByteArray json =
+        QJsonDocument(QJsonObject{{"object", "list"}, {"data", data}}).toJson(QJsonDocument::Compact);
+    return {"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + QByteArray::number(json.size()) +
+            "\r\n\r\n" + json};
+}

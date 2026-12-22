@@ -78,8 +78,9 @@ void PruebaVentana::sin_modelo_desde_health() {
 
 void PruebaVentana::enviar_construye_la_respuesta_en_streaming() {
     QTemporaryDir dir;
-    GatewayFalso gw(dir.filePath("gw.sock"),
-                    {{"/health", salud("listo")}, {"/v1/chat/completions", stream({"La capital ", "es Santiago."})}});
+    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")},
+                                              {"/v1/models", modelos({"qwen3.5-2b"})},
+                                              {"/v1/chat/completions", stream({"La capital ", "es Santiago."})}});
     Conversation c(dir.filePath("gw.sock"), "t");
     c.send("¿Capital de Chile?");
     QCOMPARE(c.rowCount(), 2);
@@ -95,6 +96,7 @@ void PruebaVentana::sin_modelo_al_enviar() {
     const QByteArray json =
         R"({"error":{"message":"no hay modelo","type":"server_error","code":"model_not_installed"}})";
     GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("sin-modelo")},
+                                              {"/v1/models", modelos({"qwen3.5-2b"})},
                                               {"/v1/chat/completions",
                                                {"HTTP/1.1 503 Service Unavailable\r\nContent-Length: " +
                                                 QByteArray::number(json.size()) + "\r\n\r\n" + json}}});
@@ -119,7 +121,9 @@ void PruebaVentana::ventana_texto_plano_y_sin_red() {
     // Respuesta hostil: HTML con imagen remota, imagen Markdown y CSS.
     const QString hostil = QString("<img src=\"%1\"> ![x](%1) <style>@import url(%1)</style>").arg(url);
     QTemporaryDir dir;
-    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")}, {"/v1/chat/completions", stream({hostil})}});
+    GatewayFalso gw(dir.filePath("gw.sock"), {{"/health", salud("listo")},
+                                              {"/v1/models", modelos({"qwen3.5-2b"})},
+                                              {"/v1/chat/completions", stream({hostil})}});
     Conversation c(dir.filePath("gw.sock"), "t");
 
     QQmlApplicationEngine motor;
