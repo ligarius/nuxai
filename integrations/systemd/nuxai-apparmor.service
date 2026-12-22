@@ -1,0 +1,22 @@
+# Carga los perfiles AppArmor de los servicios de IA antes de arrancarlos.
+# apparmor.service ya carga /etc/apparmor.d en el sistema instalado, pero no
+# corre en la sesión live (ConditionPathExists=!/rofs/etc/apparmor.d), y sin el
+# perfil cargado las unidades con AppArmorProfile= no arrancan.
+# No es un componente de IA: es root porque cargar perfiles exige CAP_MAC_ADMIN.
+[Unit]
+Description=Perfiles AppArmor de los servicios de IA de Nuxai
+Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0005-seguridad-primero.md
+ConditionSecurity=apparmor
+After=apparmor.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/apparmor_parser --replace --skip-cache /etc/apparmor.d/nuxai-ai-core /etc/apparmor.d/nuxai-motor /etc/apparmor.d/nuxai-motor-proxy /etc/apparmor.d/nuxai-modelo
+
+CapabilityBoundingSet=CAP_MAC_ADMIN
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict

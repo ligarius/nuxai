@@ -43,10 +43,28 @@ Q4_K_M, elegido por medición ([#115](https://github.com/ligarius/nuxai/issues/1
 `--no-repack` está activado: con Qwen3.5 2B la memoria anónima baja de 728 a
 237 MiB con la misma velocidad.
 
+## Perfiles AppArmor
+
+Cada servicio de IA tiene su perfil en [`distro/apparmor/`](../../distro/apparmor):
+`nuxai-ai-core`, `nuxai-motor`, `nuxai-motor-proxy` y `nuxai-modelo`. Se instalan
+en `/etc/apparmor.d/`, los carga `nuxai-apparmor.service` (también en la sesión
+live, donde `apparmor.service` de Ubuntu no corre) y cada unidad pide el suyo con
+`AppArmorProfile=`. Si el perfil no está cargado, el servicio no arranca.
+
+El motor no puede ejecutar programas, usar la red ni leer fuera de los modelos,
+su socket y las bibliotecas del sistema. Para ver si un perfil negó algo:
+
+```bash
+sudo journalctl -k --grep 'apparmor="DENIED".*nuxai'
+```
+
+Tras cambiar un perfil, recárgalo con `sudo systemctl restart nuxai-apparmor.service`.
+Ese reinicio también reinicia los servicios de IA que estén en marcha.
+
 ## Pruebas
 
 - `tests/integration/motor-llamacpp.sh`: gateway con el `llama-server` real.
 - `tests/integration/motor-bajo-demanda.sh`: systemd 259 en un contenedor
   ubuntu:26.04; arranque con la primera petición, un solo motor, parada por
-  inactividad y rearranque.
+  inactividad y rearranque. Comprueba también los perfiles AppArmor.
 - `scripts/bench/`: medición de candidatos (job `Medir modelos`).

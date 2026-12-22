@@ -1,0 +1,24 @@
+# Perfil AppArmor de nuxai-modelo (ADR 0005, especificación §11.2).
+# Instalador del modelo: el único servicio de IA con red (ADR 0022).
+# Lo aplica systemd con AppArmorProfile= y lo carga nuxai-apparmor.service.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+# Sin ruta de enlace: la orden que usa la persona no queda confinada.
+profile nuxai-modelo flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/openssl>
+  include <abstractions/python>
+  include <abstractions/ssl_certs>
+
+  /usr/bin/python3{,.[0-9]*} mr,
+  /usr/libexec/nuxai/nuxai-modelo r,
+  /etc/nuxai/modelo-inicial.conf r,
+  /usr/lib/nuxai/modelo-inicial.conf r,
+
+  @{run}/nuxai/modelo.sock rw,
+  /var/lib/nuxai/modelos/ rw,
+  /var/lib/nuxai/modelos/** rwk,
+}
