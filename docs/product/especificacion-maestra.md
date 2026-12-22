@@ -127,7 +127,7 @@ El sistema consulta documentos locales sin subirlos a Internet, con arquitectura
 
 ## 8. AI Desktop Shell
 
-La interfaz propia es el principal diferenciador frente a una distro tradicional. Se construye con React + TypeScript sobre Tauri (Rust), y Qt 6/QML para piezas que necesiten integración de bajo nivel con Wayland o LXQt.
+La interfaz propia es el principal diferenciador frente a una distro tradicional. Se construye con React + TypeScript sobre Tauri (Rust), y Qt 6/QML para piezas que necesiten integración de bajo nivel con Wayland o LXQt. El asistente (lanzador, panel y ventana) va en Qt 6/QML con un anfitrión C++ mínimo, por la medición del gate de escritorio ([ADR 0033](../decisions/0033-asistente-en-qml.md), aceptado).
 
 | Componente | Función |
 |---|---|
@@ -344,6 +344,7 @@ Cada decisión se cierra con un ADR. Las filas que citan un ADR aceptado están 
 | 18 | Orden de trabajo y alcance de la demo | Ruta demo M1–M4 antes que más arquitectura; beta monousuario; proxy de egreso único después de la beta ([ADR 0029](../decisions/0029-ruta-demo-y-alcance.md), aceptado) |
 | 19 | Qué es Nuxai | Plataforma primero: el AI Core es el producto central y la ISO de Nuxai su vehículo de referencia; paquete para Ubuntu 26.04 después de M1 ([ADR 0031](../decisions/0031-plataforma-primero.md), aceptado) |
 | 20 | RAM de referencia de la beta | 8 GB sin GPU: presupuestos, niveles de recomendación y voz se miden en la VM de 8 GB; la VM de 4 GB del CI es informativa; el modelo por defecto sigue siendo Qwen3.5 2B tras medir el 4B (primer token 18,9 s frente a 3,2 s con 2 CPU) ([ADR 0032](../decisions/0032-beta-con-8-gb.md), aceptado) |
+| 21 | Tecnología del asistente de escritorio | Qt 6/QML con anfitrión C++ mínimo; sin red desde QML y sin HTML del modelo; Tauri sigue disponible para otras interfaces ([ADR 0033](../decisions/0033-asistente-en-qml.md), aceptado) |
 
 ## 21. Criterios de la primera beta
 
@@ -375,7 +376,7 @@ El Sprint 0 (definición y preparación) se cerró el 2026-12-10. El avance de c
 | Sistema protegido | Imagen inmutable desde el inicio | APT + snapshots en el MVP; imágenes se evalúan después |
 | Construcción de la ISO | mkosi | Por decidir (mkosi o herramientas de Ubuntu) |
 | Runtime local | llama.cpp primero | Los cuatro a elección: llama.cpp por defecto; Ollama, vLLM y LocalAI desde el Hub ([ADR 0009](../decisions/0009-motores-locales-y-actualizaciones.md)); la beta lleva solo llama.cpp ([ADR 0012](../decisions/0012-alcance-de-la-beta.md)) |
-| Interfaz propia | Qt/QML o Tauri | React + TypeScript sobre Tauri, Qt 6/QML para piezas nativas |
+| Interfaz propia | Qt/QML o Tauri | React + TypeScript sobre Tauri, Qt 6/QML para piezas nativas; el asistente en Qt 6/QML ([ADR 0033](../decisions/0033-asistente-en-qml.md), aceptado) |
 | Hardware | 5 niveles, CPU primero | 3 perfiles (Basic, Pro, Workstation); AI Basic cubre equipos sin GPU |
 | Modelo comercial | Opcional | Community + Pro + Enterprise |
 | CLIs, Hub y agentes especializados | En el plan principal | P1, después del MVP |

@@ -1,6 +1,6 @@
 # ADR 0033: El asistente de escritorio se construye con Qt 6/QML
 
-- Estado: propuesto
+- Estado: aceptado (2026-12-22, Liga)
 - Fecha: 2026-12-16
 - Issue: #182 (asistente mínimo de M1), #138 (gate de escritorio)
 - Ajusta: [especificación maestra](../product/especificacion-maestra.md) §interfaz y [`CLAUDE.md`](../../CLAUDE.md) regla 5 (React + Tauri como interfaz por defecto), solo para el asistente
