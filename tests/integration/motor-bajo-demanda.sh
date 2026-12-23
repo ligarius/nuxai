@@ -239,8 +239,19 @@ corta("leer", lambda: open("/etc/passwd").read())
 corta("ejecutar", lambda: os.posix_spawn("/usr/bin/true", ["true"], {}))
 corta("red", lambda: socket.socket(socket.AF_INET, socket.SOCK_STREAM).bind(("127.0.0.1", 0)))
 PY
-    salida=$(systemd-run -q --wait --pipe -p User=nuxai-motor -p AppArmorProfile=nuxai-motor \
-      /usr/bin/python3 -I /usr/lib/nuxai/prueba-perfil.py 2>&1 || true)
+    # Como unidad y no con systemd-run, que necesita D-Bus y aquí no está.
+    cat >/run/systemd/system/prueba-perfil.service <<UNIDAD
+[Service]
+Type=oneshot
+User=nuxai-motor
+AppArmorProfile=nuxai-motor
+ExecStart=/usr/bin/python3 -I /usr/lib/nuxai/prueba-perfil.py
+StandardOutput=file:/tmp/prueba-perfil.txt
+StandardError=inherit
+UNIDAD
+    systemctl daemon-reload
+    systemctl start prueba-perfil.service || true
+    salida=$(cat /tmp/prueba-perfil.txt || true)
     if [ "$(grep -c "^cortado" <<<"$salida")" = 3 ]; then
       ok "el perfil del motor corta leer /etc/passwd, ejecutar y la red"
     else
