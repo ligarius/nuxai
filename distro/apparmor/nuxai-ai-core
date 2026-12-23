@@ -1,0 +1,26 @@
+# Perfil AppArmor de nuxai-ai-core (ADR 0005, especificación §11.2).
+# El AI Gateway: solo sockets Unix, su carpeta en /run y ver si el modelo existe.
+# Lo aplica systemd con AppArmorProfile= y lo carga nuxai-apparmor.service.
+# attach_disconnected: systemd le da al servicio su propio árbol de montajes y,
+# sin esto, AppArmor no reconoce la ruta del socket del motor (comprobado).
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core flags=(attach_disconnected) {
+  include <abstractions/base>
+
+  /usr/libexec/nuxai/nuxai-ai-core mr,
+
+  # Su socket y su token (RuntimeDirectory=nuxai/ai-core).
+  @{run}/nuxai/ai-core/ r,
+  @{run}/nuxai/ai-core/gateway.sock rw,
+  @{run}/nuxai/ai-core/token{,.tmp} rw,
+
+  # El motor, a través de su socket de activación.
+  @{run}/nuxai/motor.sock rw,
+  # ¿Está instalado el modelo? (stat; el contenido lo lee el motor)
+  /var/lib/nuxai/modelos/*.gguf r,
+
+  # Sin reglas de red: solo sockets Unix. Sin reglas de ejecución.
+}

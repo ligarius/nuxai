@@ -10,9 +10,9 @@
 [Unit]
 Description=Puente del motor de IA de Nuxai
 Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0019-ciclo-de-vida-del-motor.md
-Requires=nuxai-motor.socket
+Requires=nuxai-motor.socket nuxai-apparmor.service
 BindsTo=nuxai-motor.service
-After=nuxai-motor.socket nuxai-motor.service
+After=nuxai-motor.socket nuxai-motor.service nuxai-apparmor.service
 
 [Service]
 Type=exec
@@ -27,6 +27,7 @@ MemoryMax=16M
 IPAddressDeny=any
 RestrictAddressFamilies=AF_UNIX
 
+AppArmorProfile=nuxai-motor-proxy
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
