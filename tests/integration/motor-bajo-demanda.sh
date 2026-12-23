@@ -223,7 +223,7 @@ CONF
 
   # 8. El perfil del motor corta lo que el motor no necesita.
   if [ "$aa" = si ]; then
-    if ! dmesg | grep -q "$marca"; then
+    if ! dmesg | grep "$marca" >/dev/null; then # sin -q: con pipefail, cortar dmesg a medias cuenta como fallo
       falla "el registro del núcleo perdió la marca: no se sabe si hubo negaciones"
     elif dmesg | sed "1,/$marca/d" | grep "apparmor=.DENIED" | grep "profile=.nuxai-"; then
       falla "AppArmor negó algo que un servicio pidió en uso normal"

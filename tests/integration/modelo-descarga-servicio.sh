@@ -84,7 +84,7 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     "nuxai-modelo (enforce)" | "nuxai-modelo//&unconfined (enforce)") ok "perfil AppArmor $perfil durante la descarga" ;;
     *) falla "el servicio no corrió con su perfil: \"$perfil\"" ;;
   esac
-  if ! dmesg | grep -q "$marca"; then
+  if ! dmesg | grep "$marca" >/dev/null; then # sin -q: con pipefail, cortar dmesg a medias cuenta como fallo
     falla "el registro del núcleo perdió la marca: no se sabe si hubo negaciones"
   elif dmesg | sed "1,/$marca/d" | grep "apparmor=.DENIED" | grep "profile=.nuxai-modelo"; then
     falla "AppArmor negó algo durante la descarga"
