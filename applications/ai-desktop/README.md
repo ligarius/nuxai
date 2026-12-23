@@ -18,4 +18,6 @@ tests/unit/asistente-nucleo.sh
 - `qml/Asistente.qml`: empieza como lanzador (una línea) y al enviar se abre como ventana con la conversación (diseño E de #182). Los mensajes se muestran siempre como texto plano. `Esc` cancela la respuesta o cierra.
 - `src/main.cpp`: el programa `nuxai-asistente` (`--socket`, `--token-file`).
 
-Siguiente paso: instalarlo en la ISO con el atajo Súper+Espacio y probarlo en la VM de 8 GB contra el gateway real.
+En la ISO: `distro/image-build/construir-iso.sh` lo compila (sin las pruebas, `-DNUXAI_PRUEBAS=OFF`) y lo instala en `/usr/bin/nuxai-asistente`, con su entrada en el menú (`nuxai-asistente.desktop`) y en el SBOM. labwc lo abre con **Súper+Espacio** (`distro/labwc/etc/skel/.config/labwc/rc.xml`).
+
+Prueba en la VM: `tests/integration/conversar-vm.sh` lo abre con el atajo, pregunta, lee la respuesta por accesibilidad (como un lector de pantalla), mide el tiempo hasta la ventana y su PSS, y lo cierra con Esc (`tests/integration/asistente-vm-guion.py`).

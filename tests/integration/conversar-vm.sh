@@ -11,13 +11,17 @@
 #      streaming y completa (tests/integration/conversar-cliente.py);
 #   2. hay un solo llama-server, se mide su PSS y la RAM disponible;
 #   3. el escritorio sigue vivo (labwc y lxqt-panel);
-#   4. tras la inactividad el motor se detiene.
+#   4. tras la inactividad el motor se detiene;
+#   5. el asistente (#182) se abre con Súper+Espacio, responde con el motor
+#      parado (lo carga) y se lee por accesibilidad; se mide su ventana y su
+#      PSS (tests/integration/asistente-vm-guion.py).
 #
 # Uso: NUXAI_MODELO_GGUF=ruta/Qwen3.5-2B-Q4_K_M.gguf tests/integration/conversar-vm.sh [bios|sb]
 # Variables: NUXAI_RAM_MB (4096), NUXAI_CPUS (2), NUXAI_TIMEOUT (1800 s por espera).
 # Otro modelo (medición, ADR 0032): NUXAI_MODELO_ARCHIVO, NUXAI_MODELO_SUMA y
 # NUXAI_MODELO_ID; la prueba lo pone en /etc/nuxai/motor.conf de la VM.
-# Resultado: out/conversar/resultado.txt con las líneas NUXAI-CONVERSAR y NUXAI-MOTOR.
+# Resultado: out/conversar/resultado.txt con las líneas NUXAI-CONVERSAR, NUXAI-MOTOR
+# y NUXAI-ASISTENTE.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -214,6 +218,8 @@ sudo("mkdir -p /etc/sddm.conf.d && printf \"[Autologin]\\nUser=" + usuario +
      "\\nSession=lxqt-wayland.desktop\\n\" > /etc/sddm.conf.d/zz-prueba-autologin.conf")
 copiar("tests/integration/conversar-cliente.py", "/tmp/conversar-cliente.py")
 sudo("install -m 0755 /tmp/conversar-cliente.py /usr/local/bin/conversar-cliente.py")
+copiar("tests/integration/asistente-vm-guion.py", "/tmp/asistente-vm-guion.py")
+sudo("install -m 0755 /tmp/asistente-vm-guion.py /usr/local/bin/asistente-vm-guion.py")
 enviar(f"echo '{clave}' | sudo -S -p '' systemctl reboot")
 
 arrancar_y_entrar("conversación")
@@ -255,6 +261,17 @@ if escritorio != "vivo":
     fallo("el escritorio murió durante la inferencia")
 if parado != "si":
     fallo("el motor no se detuvo tras la inactividad")
+
+# Asistente (#182): Súper+Espacio, pregunta y respuesta leídas por
+# accesibilidad, con el motor parado (tiene que cargarlo).
+enviar("/usr/local/bin/asistente-vm-guion.py --timeout 900 2>&1")
+m = esperar(r"(NUXAI-ASISTENTE [^\r\n]+|ASISTENTE-FALLO[^\r\n]*)", 1200)
+anotar(m.group(1).strip())
+if not m.group(1).startswith("NUXAI-ASISTENTE") or "respuesta=ok" not in m.group(1):
+    leer()
+    fallo(f"el asistente no conversó: {m.group(1).strip()} {bufer[:400]!r}")
+if "cerrado_con_esc=si" not in m.group(1):
+    fallo("Esc no cerró el asistente")
 resultado.close()
 PY
 # Cada línea dice con cuánta RAM se midió (4 y 8 GB en el CI, #131).
