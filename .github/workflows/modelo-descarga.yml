@@ -1,6 +1,6 @@
 # Descarga real del modelo inicial con nuxai-modelo (ADR 0022, #124).
-# Baja 1,2 GB, así que solo corre cuando cambian el instalador o la
-# configuración del modelo, en main y a mano.
+# Baja 1,2 GB dos veces, así que solo corre cuando cambian el instalador, su
+# servicio, su perfil o la configuración del modelo, en main y a mano.
 name: Descarga del modelo inicial
 
 on:
@@ -10,13 +10,17 @@ on:
     paths:
       - distro/ia/nuxai-modelo
       - integrations/systemd/modelo-inicial.conf
-      - tests/integration/modelo-descarga.sh
+      - "integrations/systemd/nuxai-modelo*"
+      - distro/apparmor/nuxai-modelo
+      - "tests/integration/modelo-descarga*"
       - .github/workflows/modelo-descarga.yml
   pull_request:
     paths:
       - distro/ia/nuxai-modelo
       - integrations/systemd/modelo-inicial.conf
-      - tests/integration/modelo-descarga.sh
+      - "integrations/systemd/nuxai-modelo*"
+      - distro/apparmor/nuxai-modelo
+      - "tests/integration/modelo-descarga*"
       - .github/workflows/modelo-descarga.yml
 
 permissions: {}
@@ -38,3 +42,5 @@ jobs:
           persist-credentials: false
       - name: Descargar con nuxai-modelo (revisión fijada, SHA-256, solo hosts de Hugging Face)
         run: tests/integration/modelo-descarga.sh
+      - name: Lo mismo con systemd 259 y el perfil AppArmor del servicio
+        run: tests/integration/modelo-descarga-servicio.sh

@@ -67,4 +67,6 @@ Ese reinicio también reinicia los servicios de IA que estén en marcha.
 - `tests/integration/motor-bajo-demanda.sh`: systemd 259 en un contenedor
   ubuntu:26.04; arranque con la primera petición, un solo motor, parada por
   inactividad y rearranque. Comprueba también los perfiles AppArmor.
+- `tests/integration/modelo-descarga-servicio.sh`: descarga real del modelo con
+  el servicio y su perfil AppArmor.
 - `scripts/bench/`: medición de candidatos (job `Medir modelos`).
