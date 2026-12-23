@@ -209,6 +209,17 @@ jobs:
           tests/integration/conversar-vm.sh bios || { tail -n 200 out/conversar/serie.log; exit 1; }
           cat out/conversar/resultado.txt
 
+      # Arranque en frío en un disco lento (#158): lectura del disco del
+      # sistema limitada a 30 MB/s, del orden de un HDD de portátil viejo.
+      - name: Conversar con el modelo en frío y disco lento (BIOS, 8 GB, 30 MB/s, #158)
+        env:
+          NUXAI_MODELO_GGUF: out/modelos/Qwen3.5-2B-Q4_K_M.gguf
+          NUXAI_LECTURA_MBS: "30"
+          NUXAI_RAM_MB: "8192"
+        run: |
+          tests/integration/conversar-vm.sh bios
+          cat out/conversar/resultado.txt
+
       - name: Instalar con Calamares (UEFI, Secure Boot y TPM)
         run: NUXAI_INSTALADOR=calamares tests/installation/instalar-iso-qemu.sh sb
 
