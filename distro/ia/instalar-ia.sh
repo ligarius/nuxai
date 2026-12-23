@@ -6,6 +6,7 @@
 #   /usr/lib/systemd/system/nuxai*.{slice,service,socket}  unidades (ADR 0014, 0018, 0019)
 #   /usr/lib/systemd/system/nuxai-ai-core.service.d/llama-cpp.conf  gateway con llama.cpp
 #   /usr/lib/sysusers.d/nuxai.conf                usuarios nuxai-ai, nuxai-motor y grupo nuxai
+#   /etc/apparmor.d/nuxai-*                       perfiles AppArmor de los servicios
 #   /etc/nuxai/motor.conf                         modelo y parámetros del motor
 #   /var/lib/nuxai/modelos/                       modelos (vacía: la ISO no lleva modelos, #70)
 #   /usr/libexec/nuxai/nuxai-modelo y /usr/bin/nuxai-modelo  instalador del modelo inicial (ADR 0022)
@@ -35,11 +36,14 @@ poner() { # $1 modo, $2 origen, $3 destino
 
 poner 0755 "$binario" /usr/libexec/nuxai/nuxai-ai-core
 poner 0644 "$s/nuxai-sysusers.conf" /usr/lib/sysusers.d/nuxai.conf
-for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service \
+for u in nuxai.slice nuxai-apparmor.service nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service \
   nuxai-modelo.socket nuxai-modelo@.service; do
   poner 0644 "$s/$u" "$unidades/$u"
 done
 poner 0644 "$s/nuxai-ai-core.service.d/llama-cpp.conf" "$unidades/nuxai-ai-core.service.d/llama-cpp.conf"
+for p in nuxai-ai-core nuxai-motor nuxai-motor-proxy nuxai-modelo; do
+  poner 0644 "$repo/distro/apparmor/$p" "/etc/apparmor.d/$p"
+done
 poner 0644 "$s/motor.conf" /etc/nuxai/motor.conf
 poner 0755 "$repo/distro/ia/nuxai-modelo" /usr/libexec/nuxai/nuxai-modelo
 install -d -m 0755 "$raiz/usr/bin"

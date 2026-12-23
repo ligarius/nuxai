@@ -1,0 +1,20 @@
+# Perfil AppArmor de nuxai-motor-proxy (ADR 0005, especificación §11.2).
+# systemd-socket-proxyd: une el socket de activación con el del motor.
+# Lo aplica systemd con AppArmorProfile= y lo carga nuxai-apparmor.service.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+# Sin ruta de enlace: no afecta a otros usos de systemd-socket-proxyd.
+profile nuxai-motor-proxy flags=(attach_disconnected) {
+  include <abstractions/base>
+
+  /usr/lib/systemd/systemd-socket-proxyd mr,
+
+  # Identificador del equipo: el puente no lo necesita. Se niega sin registro.
+  deny /etc/machine-id r,
+
+  @{run}/nuxai/motor.sock rw,
+  @{run}/nuxai/motor/llama.sock rw,
+  @{run}/systemd/notify w,
+}

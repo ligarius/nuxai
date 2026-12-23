@@ -25,8 +25,12 @@ esperar() { # $1 ruta, $2 modo
 }
 esperar /usr/libexec/nuxai/nuxai-ai-core 755
 esperar /usr/lib/sysusers.d/nuxai.conf 644
-for u in nuxai.slice nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
+for u in nuxai.slice nuxai-apparmor.service nuxai-ai-core.service nuxai-motor.socket nuxai-motor.service nuxai-motor-proxy.service; do
   esperar "/usr/lib/systemd/system/$u" 644
+done
+# Perfiles AppArmor: sin ellos las unidades no arrancan.
+for p in nuxai-ai-core nuxai-motor nuxai-motor-proxy nuxai-modelo; do
+  esperar "/etc/apparmor.d/$p" 644
 done
 # Instalador del modelo inicial (ADR 0022, #124).
 esperar /usr/libexec/nuxai/nuxai-modelo 755
@@ -64,7 +68,7 @@ if [ -f "$d" ]; then
   grep -q -- '--modelo-archivo ${NUXAI_MODELO}' "$d" || falla "el drop-in no pasa el archivo del modelo"
   grep -q '^EnvironmentFile=/etc/nuxai/motor.conf' "$d" || falla "el drop-in no lee /etc/nuxai/motor.conf"
   for directiva in User Group Slice IPAddressDeny IPAddressAllow RestrictAddressFamilies MemoryMax \
-    NoNewPrivileges CapabilityBoundingSet AmbientCapabilities ProtectSystem PrivateNetwork; do
+    NoNewPrivileges CapabilityBoundingSet AmbientCapabilities ProtectSystem PrivateNetwork AppArmorProfile; do
     if grep -q "^$directiva=" "$d"; then falla "el drop-in cambia $directiva="; fi
   done
 fi

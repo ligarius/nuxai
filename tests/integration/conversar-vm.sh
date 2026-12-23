@@ -10,7 +10,8 @@
 #   1. el usuario del escritorio (grupo nuxai) conversa por el AI Gateway, en
 #      streaming y completa (tests/integration/conversar-cliente.py);
 #   2. hay un solo llama-server, se mide su PSS y la RAM disponible;
-#   3. el escritorio sigue vivo (labwc y lxqt-panel);
+#   3. el motor y el gateway corren con su perfil AppArmor en modo enforce y el
+#      escritorio sigue vivo (labwc y lxqt-panel);
 #   4. tras la inactividad el motor se detiene.
 #
 # Uso: NUXAI_MODELO_GGUF=ruta/Qwen3.5-2B-Q4_K_M.gguf tests/integration/conversar-vm.sh [bios|sb]
@@ -239,6 +240,10 @@ motores = esperar(r"MOTORES=(\d+)", 60).group(1)
 enviar(f"echo '{clave}' | sudo -S -p '' sh -c 'p=$(pgrep -x llama-server | head -1); "
        "echo PSS_MIB=$(awk \"/^Pss:/{{print int(\\$2/1024)}}\" /proc/$p/smaps_rollup)'")
 pss = esperar(r"PSS_MIB=(\d+)", 60).group(1)
+# Ubuntu puede apilar el perfil sobre "unconfined"; el perfil manda igual.
+perfiles = sudo("for x in llama-server:nuxai-motor nuxai-ai-core:nuxai-ai-core; do "
+                "p=$(pgrep -f /${x%%:*} | head -1); "
+                "grep -qE \"^${x##*:}(//&unconfined)? \\(enforce\\)\" /proc/$p/attr/apparmor/current || exit 1; done", 60)
 enviar("echo DISPONIBLE_MIB=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)")
 disponible = esperar(r"DISPONIBLE_MIB=(\d+)", 60).group(1)
 escritorio = "vivo" if escritorio_vivo() else "muerto"
@@ -251,6 +256,8 @@ anotar(f"NUXAI-MOTOR motores={motores} pss_mib={pss} disponible_mib={disponible}
        f"escritorio={escritorio} parado_por_inactividad={parado}")
 if motores != "1":
     fallo(f"se esperaba un solo llama-server y hay {motores}")
+if perfiles != 0:
+    fallo("el motor o el gateway no corren con su perfil AppArmor en modo enforce")
 if escritorio != "vivo":
     fallo("el escritorio murió durante la inferencia")
 if parado != "si":

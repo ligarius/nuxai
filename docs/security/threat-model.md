@@ -40,6 +40,8 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 
 Ver la [sección 11 de la especificación maestra](../product/especificacion-maestra.md#11-seguridad-y-privacidad): Secure Boot, LUKS2, AppArmor por servicio, sandbox de systemd, permisos por capacidades para agentes, sandbox por agente, separación instrucciones/datos, gateway sin puertos de red, modelos solo en formatos seguros y verificados, cortafuegos, claves en llavero cifrado, APT firmado con llave en hardware, builds reproducibles, SBOM, firmas Sigstore, análisis estático, fuzzing y auditorías externas.
 
+Los cuatro servicios de IA (gateway, motor, puente del motor e instalador de modelos) corren con su perfil AppArmor de `distro/apparmor/` en modo enforce. Si un archivo de modelo malicioso toma el control del motor, el perfil le corta ejecutar programas, usar la red y leer archivos de la persona.
+
 ## Riesgos aceptados en el MVP
 
 - El sistema no es inmutable: se compensa con AppArmor estricto, snapshots antes de cada actualización y verificación de integridad de paquetes propios.
