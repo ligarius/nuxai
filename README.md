@@ -103,7 +103,7 @@ La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions
 - **Los agentes piden permiso.** Permisos por herramienta, confirmación humana de acciones sensibles y registro de todo lo que hacen.
 - **Cadena de suministro cuidada.** Dependencias fijadas, acciones de GitHub fijadas por SHA, builds reproducibles y releases firmadas.
 
-Modelo de amenazas en [docs/security/threat-model.md](docs/security/threat-model.md). Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
+Cómo se decide y qué pasa si falta la mantenedora: [GOVERNANCE.md](GOVERNANCE.md). Modelo de amenazas en [docs/security/threat-model.md](docs/security/threat-model.md). Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
 
 ## Dónde estamos
 
