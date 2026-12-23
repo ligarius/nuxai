@@ -64,6 +64,10 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     aa=si
     mountpoint -q /sys/kernel/security || mount -t securityfs securityfs /sys/kernel/security
   fi
+  # El registro del núcleo es el del equipo y guarda negaciones de corridas
+  # anteriores: solo cuenta lo que venga después de esta marca.
+  marca="motor-bajo-demanda-$(cat /proc/sys/kernel/random/uuid)"
+  if [ "$aa" = si ]; then echo "$marca" >/dev/kmsg; fi
   # perfil PID NOMBRE: el proceso corre confinado con ese perfil. Ubuntu apila
   # el perfil sobre "unconfined" cuando systemd ya cambió de usuario
   # (apparmor_restrict_unprivileged_unconfined); el perfil manda igual.
@@ -219,7 +223,9 @@ CONF
 
   # 8. El perfil del motor corta lo que el motor no necesita.
   if [ "$aa" = si ]; then
-    if dmesg | grep "apparmor=.DENIED" | grep "profile=.nuxai-"; then
+    if ! dmesg | grep -q "$marca"; then
+      falla "el registro del núcleo perdió la marca: no se sabe si hubo negaciones"
+    elif dmesg | sed "1,/$marca/d" | grep "apparmor=.DENIED" | grep "profile=.nuxai-"; then
       falla "AppArmor negó algo que un servicio pidió en uso normal"
     else
       ok "ninguna negación de AppArmor en uso normal"

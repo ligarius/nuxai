@@ -46,6 +46,10 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     falla "el núcleo no tiene AppArmor"; exit 1
   fi
   mountpoint -q /sys/kernel/security || mount -t securityfs securityfs /sys/kernel/security
+  # El registro del núcleo es el del equipo y guarda negaciones de corridas
+  # anteriores: solo cuenta lo que venga después de esta marca.
+  marca="modelo-descarga-$(cat /proc/sys/kernel/random/uuid)"
+  echo "$marca" >/dev/kmsg
 
   # Instalación como en la ISO. El gateway no hace falta: va un binario vacío.
   /repo/distro/ia/instalar-ia.sh / /usr/bin/true >/dev/null
@@ -80,7 +84,9 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     "nuxai-modelo (enforce)" | "nuxai-modelo//&unconfined (enforce)") ok "perfil AppArmor $perfil durante la descarga" ;;
     *) falla "el servicio no corrió con su perfil: \"$perfil\"" ;;
   esac
-  if dmesg | grep "apparmor=.DENIED" | grep "profile=.nuxai-modelo"; then
+  if ! dmesg | grep -q "$marca"; then
+    falla "el registro del núcleo perdió la marca: no se sabe si hubo negaciones"
+  elif dmesg | sed "1,/$marca/d" | grep "apparmor=.DENIED" | grep "profile=.nuxai-modelo"; then
     falla "AppArmor negó algo durante la descarga"
   else
     ok "ninguna negación de AppArmor"
