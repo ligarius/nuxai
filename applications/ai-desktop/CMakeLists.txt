@@ -1,13 +1,15 @@
 # Asistente de escritorio de Nuxai (ADR 0033, #182): QML con anfitrión C++.
 # Qt 6 de los paquetes de Ubuntu 26.04 (qt6-base-dev, qt6-declarative-dev).
 cmake_minimum_required(VERSION 3.28)
-project(nuxai-asistente LANGUAGES CXX)
+project(nuxai-asistente VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Network Qml Quick Test)
+# La ISO compila solo el programa (-DNUXAI_PRUEBAS=OFF).
+option(NUXAI_PRUEBAS "Compilar las pruebas (QTest)" ON)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Network Qml Quick)
 
 # Avisos como errores (docs/development/standards.md).
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
@@ -36,6 +38,10 @@ add_executable(nuxai-asistente src/main.cpp)
 target_link_libraries(nuxai-asistente PRIVATE nuxai-asistente-app)
 install(TARGETS nuxai-asistente RUNTIME DESTINATION bin)
 
+if(NOT NUXAI_PRUEBAS)
+  return()
+endif()
+find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
 enable_testing()
 foreach(prueba prueba_nucleo prueba_ventana)
   add_executable(${prueba} tests/${prueba}.cpp tests/gateway_falso.h)

@@ -113,6 +113,17 @@ cargo tree --locked --offline --manifest-path "$repo/Cargo.toml" -p nuxai-ai-cor
   -e normal,build --prefix none --format '{p}' >"$trabajo/crates.txt"
 unset CARGO_HOME CARGO_TARGET_DIR RUSTFLAGS CARGO_HTTP_CAINFO
 
+# 2b. Asistente de escritorio (ADR 0033, #182): Qt 6 de Ubuntu 26.04, sin las
+# pruebas. Rutas fijas y reasignadas como el gateway (reproducibilidad, #63).
+paso "compilando el asistente"
+apt-get install -y -qq --no-install-recommends cmake g++ make qt6-base-dev qt6-declarative-dev >/dev/null
+asis_tmp=/var/tmp/nuxai-asistente
+rm -rf "$asis_tmp"
+cmake -S "$repo/applications/ai-desktop" -B "$asis_tmp" -DCMAKE_BUILD_TYPE=Release -DNUXAI_PRUEBAS=OFF \
+  -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$repo=/nuxai -ffile-prefix-map=$asis_tmp=/asistente" >/dev/null
+cmake --build "$asis_tmp" --target nuxai-asistente -j "$(nproc)" >/dev/null
+asistente="$asis_tmp/nuxai-asistente"
+
 # 3. Raíz del sistema.
 mapfile -t paquetes < <(leer_lista \
   "$repo/distro/packages/base.list" \
@@ -157,6 +168,8 @@ mmdebstrap \
   --customize-hook="'$repo/distro/ia/instalar-ia.sh' \"\$1\" '$gateway'" \
   --customize-hook="chroot \"\$1\" systemd-sysusers" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-instalar' \"\$1/usr/sbin/nuxai-instalar\"" \
+  --customize-hook="install -D -m 0755 '$asistente' \"\$1/usr/bin/nuxai-asistente\"" \
+  --customize-hook="install -D -m 0644 '$repo/applications/ai-desktop/nuxai-asistente.desktop' \"\$1/usr/share/applications/nuxai-asistente.desktop\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/rollback/nuxai-rollback' \"\$1/usr/sbin/nuxai-rollback\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/nuxai-autoinstalar' \"\$1/usr/lib/nuxai/nuxai-autoinstalar\"" \
   --customize-hook="install -D -m 0755 '$repo/distro/installer/disco-en-uso' \"\$1/usr/lib/nuxai/disco-en-uso\"" \
@@ -217,9 +230,11 @@ chroot "$raiz" dpkg-query -W --showformat='${Package} ${Version}\n' >"$iso/caspe
 # cambian entre construcciones según el sistema de archivos de trabajo (#63).
 find "$raiz" -xdev \( -type f -o -type l \) -printf '%s\n' | awk '{t += $1} END {printf "%d\n", t}' >"$iso/casper/filesystem.size"
 # SBOM SPDX de los paquetes de la imagen (ADR 0017, #63).
-# Incluye el AI Gateway y sus crates, que no son paquetes de dpkg (#123).
+# Incluye el AI Gateway y sus crates (#123) y el asistente (#182), que no son
+# paquetes de dpkg.
 python3 "$repo/scripts/build/sbom-spdx.py" --raiz "$raiz" --nombre "nuxai-$version-amd64" \
   --gateway /usr/libexec/nuxai/nuxai-ai-core --cargo-lock "$repo/Cargo.lock" --crates "$trabajo/crates.txt" \
+  --asistente /usr/bin/nuxai-asistente \
   >"$trabajo/nuxai-$version-amd64.spdx.json"
 mksquashfs "$raiz" "$iso/casper/filesystem.squashfs" \
   -noappend -comp xz -xattrs -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'

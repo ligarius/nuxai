@@ -48,3 +48,15 @@ wireplumber
 
 # Tipografías
 fonts-noto-core
+
+# Asistente de Nuxai (ADR 0033, #182): bibliotecas y módulos QML que usa
+# /usr/bin/nuxai-asistente, que se compila al construir la ISO.
+libqt6quick6
+libqt6qml6
+libqt6network6
+qml6-module-qtquick
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-templates
+qml6-module-qtqml-workerscript
+qml6-module-qtquick-window
