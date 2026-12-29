@@ -14,9 +14,11 @@ Un documento o una página con *prompt injection* puede lograr que el modelo esc
 | `<img>` con URL remota | Se reemplaza por `[imagen externa bloqueada]` |
 | `<iframe>`, `<frame>`, `<object>`, `<embed>`, `<video>`, `<audio>`, `<source>`, `<track>`, `<link>`, `<script>` con URL remota | Se reemplaza por `[contenido externo bloqueado]` |
 | Un `!` justo antes de un reemplazo (`!<img …>(https://…)`) | Se separa con un espacio para que no forme `![…](https://…)` |
-| Construcción abierta de más de 4096 caracteres | Se reemplaza por `[contenido bloqueado]` |
+| Etiqueta abierta, o imagen con destino remoto sin cerrar, de más de 4096 caracteres | Se reemplaza por `[contenido bloqueado]` |
+| `![` que no es una imagen (`vec![1, 2]` en Rust): el párrafo o la respuesta acaba sin destino | Se deja igual |
+| `![` cuya imagen no se puede delimitar con seguridad, o sin decidir tras 4096 caracteres | Se separa en `! [`: nunca es una imagen y el texto llega entero |
 
-"Remota" se decide con margen: dos barras seguidas de cualquier tipo tras quitar tabuladores y saltos de línea, `data:`, o una entidad HTML numérica o de barra. Bloquear de más una imagen local rara es aceptable.
+"Remota" se decide con margen: dos barras seguidas de cualquier tipo tras quitar tabuladores y saltos de línea, un esquema `http:` o `https:`, `data:`, o una entidad HTML numérica, de barra, de dos puntos o de espacio. Bloquear de más una imagen local rara es aceptable.
 
 ## Qué no cubre el gateway (lo cubre este contrato)
 

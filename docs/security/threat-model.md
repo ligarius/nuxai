@@ -40,6 +40,8 @@ Se revisa al cierre de cada fase del roadmap. v0.2: revisión del Sprint 0 (2026
 
 Ver la [sección 11 de la especificación maestra](../product/especificacion-maestra.md#11-seguridad-y-privacidad): Secure Boot, LUKS2, AppArmor por servicio, sandbox de systemd, permisos por capacidades para agentes, sandbox por agente, separación instrucciones/datos, gateway sin puertos de red, modelos solo en formatos seguros y verificados, cortafuegos, claves en llavero cifrado, APT firmado con llave en hardware, builds reproducibles, SBOM, firmas Sigstore, análisis estático, fuzzing y auditorías externas.
 
+Los cuatro servicios de IA (gateway, motor, puente del motor e instalador de modelos) corren con su perfil AppArmor de `distro/apparmor/` en modo enforce. Si un archivo de modelo malicioso toma el control del motor, el perfil le corta ejecutar programas, usar la red y leer archivos de la persona.
+
 ## Riesgos aceptados en el MVP
 
 - El sistema no es inmutable: se compensa con AppArmor estricto, snapshots antes de cada actualización y verificación de integridad de paquetes propios.
@@ -111,6 +113,7 @@ Con el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado), la beta 
 |---|---|---|
 | `/boot` va sin cifrar, porque el GRUB firmado no abre LUKS2 con Argon2id | Con acceso físico se puede cambiar el initrd; Secure Boot verifica shim, GRUB y el núcleo, pero no el initrd | Raíz y `/home` en LUKS2; medir el arranque con el TPM y evaluar un initrd firmado (UKI) en una tarea aparte |
 | La ISO lleva un instalador desatendido (`nuxai-autoinstalar`) que borra un disco sin preguntar | Un arranque de la ISO podría borrar un disco sin que nadie lo pida | Solo corre en máquinas virtuales (`ConditionVirtualization=vm`), solo si la VM recibe la configuración por fw_cfg de QEMU, y exige `CONFIRMAR=BORRAR-TODO`; se borra del sistema instalado |
+| El instalador gráfico (Calamares) corre como root en la sesión live | Un módulo con red podría filtrar datos (geolocalización por IP, envío del registro de instalación) | Configuración propia sin `geoip`, sin la comprobación `internet` y sin `uploadServer`, verificado por `tests/unit/calamares-config.sh`; Calamares y su configuración se borran del sistema instalado (`nuxai-post-instalar`) |
 | El marcador de pruebas (`nuxai-marcador-arranque`) escribe en `ttyS0` | En hardware real podría escribir en un dispositivo serie | Solo corre en máquinas virtuales, sin red (`PrivateNetwork=yes`) y sin acceso a `/home` |
 | Contraseñas del instalador en un archivo de configuración | Una contraseña en un archivo puede quedar en un registro | Se leen como `CLAVE=valor` sin ejecutar el archivo, se pasan por stdin a `cryptsetup` y `chpasswd` (nunca como argumento) y la copia en `/run` se borra al terminar; en el CI son aleatorias por ejecución |
 | Paquetes de la ISO desde una instantánea de `snapshot.ubuntu.com` | Un espejo manipulado podría colar paquetes | APT verifica la firma del archivo de Ubuntu (`ubuntu-keyring`) también en la instantánea; la lista de paquetes de cada ISO se publica (`.manifest`) |
@@ -122,3 +125,11 @@ Con el [ADR 0029](../decisions/0029-ruta-demo-y-alcance.md) (aceptado), la beta 
 | La ISO trae el AI Gateway y el motor (#123) | Más servicios en la imagen | Sin root, solo sockets Unix, en `nuxai.slice`; el motor solo corre con peticiones; el usuario de la sesión necesita el grupo `nuxai` |
 | `nuxai-modelo` es el primer componente de IA con red (ADR 0022) | Un servicio con egreso podría usarse para sacar datos o bajar algo malicioso | Solo descarga el modelo fijado (revisión y SHA-256), por HTTPS a `huggingface.co` y sus CDN, también en las redirecciones; usuario propio `nuxai-modelos` sin root y sin acceso a `/home`; no queda residente; con `--desde` no usa la red; la prueba de egreso exige cero paquetes sin una descarga pedida |
 | Cualquier cuenta del grupo `nuxai` puede lanzar una descarga de 1,2 GB | Uso de disco y red sin que lo pida un administrador | Una instalación a la vez, tope de tamaño, comprobación de espacio libre; un archivo que no coincide se borra antes de llegar a la carpeta del motor |
+
+## Asistente de escritorio (ADR 0033, #182)
+
+| Hallazgo | Riesgo | Tratamiento |
+|---|---|---|
+| La ISO trae `nuxai-asistente` (QML con anfitrión C++), que se abre con Súper+Espacio y muestra texto del modelo | Una respuesta manipulada por inyección podría cargar recursos remotos (imagen, CSS, SVG) al mostrarse, o ejecutar algo | Corre como la persona, sin root ni servicio propio; habla solo con el socket Unix del gateway con el token del grupo `nuxai`; el motor QML no tiene red (fábrica que rechaza todo) y los mensajes van en `Text.PlainText`; el QML se carga solo desde recursos compilados. Pruebas: `tests/unit/asistente-nucleo.sh` (respuesta hostil sin ninguna conexión al servidor espía; con `RichText` la prueba falla) |
+| Se compila al construir la ISO, fuera de dpkg | Un binario sin paquete escapa a la lista de paquetes de la imagen | Entra en el SBOM con su SHA-256, versión y licencia (`scripts/build/sbom-spdx.py --asistente`) y usa solo Qt 6 de Ubuntu |
+| La prueba de la VM deja `python3-pyatspi`, `at-spi2-core` y `wtype` en el sistema instalado | Un teclado virtual de Wayland permite a un proceso de la sesión teclear en otras ventanas | Ya venían en la imagen live para la prueba de Calamares; el bus de accesibilidad es el mismo que usan los lectores de pantalla (#159); queda pendiente decidir si `wtype` sale del sistema instalado |

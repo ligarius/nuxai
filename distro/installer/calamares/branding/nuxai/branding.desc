@@ -1,0 +1,36 @@
+# Marca de Nuxai para Calamares (tema Noche). Sin uploadServer: el registro de
+# la instalación nunca se sube a ningún servicio.
+---
+componentName: nuxai
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+  productName: Nuxai
+  shortProductName: Nuxai
+  version: "26.04"
+  shortVersion: "26.04"
+  versionedName: Nuxai
+  shortVersionedName: Nuxai
+  bootloaderEntryName: Nuxai
+  productUrl: https://github.com/ligarius/nuxai
+  supportUrl: https://github.com/ligarius/nuxai/issues
+
+images:
+  productLogo: "/usr/share/nuxai/logo.png"
+  productIcon: "/usr/share/nuxai/logo.png"
+  productWelcome: "/usr/share/nuxai/logo.png"
+
+slideshow:
+  - "/usr/share/nuxai/fondos/noche.png"
+
+style:
+  SidebarBackground: "#0B1220"
+  SidebarText: "#E5E7EB"
+  SidebarTextCurrent: "#0B1220"
+  SidebarBackgroundCurrent: "#2DD4BF"
