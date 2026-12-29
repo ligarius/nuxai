@@ -79,6 +79,28 @@ La extensión necesita la primaria: se hace en el equipo sin red con una de las 
 
 `verificar.sh` rechaza las firmas de una llave revocada o caducada (`gpgv` por sí solo no lo hace): lo comprueba `tests/unit/firma.sh`.
 
+## Custodia compartida (GOVERNANCE.md, #161)
+
+Para que alguien pueda firmar una corrección de seguridad o revocar la llave si la mantenedora no está ([GOVERNANCE.md](../../GOVERNANCE.md)), la frase de paso se parte en tres partes con `ssss` (paquete `ssss` de Ubuntu, universe) y hacen falta dos cualesquiera. `ssss` admite secretos de hasta 128 caracteres: se parte la frase, no la llave.
+
+| Quién | Qué guarda |
+| --- | --- |
+| Mantenedora | Parte 1, la llave en su equipo (o en el token) y su copia de respaldo |
+| Persona de custodia A | Parte 2, una copia de la llave privada exportada en armor (cifrada con la frase) y el certificado de revocación |
+| Persona de custodia B | Parte 3, lo mismo que A |
+
+Partir la frase, en el equipo de la mantenedora y sin red:
+
+```sh
+ssss-split -t 2 -n 3 -q   # pide la frase; escribe 3 líneas, una por persona
+```
+
+Cada parte se entrega en persona o por un canal cifrado, nunca por correo sin cifrar ni en el repositorio. Reconstruir (dos personas juntas): `ssss-combine -t 2 -q` y pegar dos partes. Con una sola parte no se obtiene la frase.
+
+Si una persona de custodia sale: la mantenedora cambia la frase (`gpg --passwd <huella>`), vuelve a partirla, entrega las partes nuevas y una copia nueva de la llave cifrada con la frase nueva, y pide destruir las viejas. La copia vieja de quien sale sigue cifrada con la frase vieja, que necesita otra parte vieja: si hay dudas, se revoca la subllave de firma y se crea otra (arriba).
+
+`tests/unit/custodia-compartida.sh` lo prueba con una llave de usar y tirar: dos partes cualesquiera recuperan la frase y firman, una sola no, y el certificado de revocación revoca sin la frase.
+
 ## Una sola custodia
 
-Hoy la llave la custodia una sola persona (Liga). Si falta, nadie puede firmar ni revocar. Mitigación mientras no haya otra persona mantenedora: una de las copias de la primaria y el certificado de revocación quedan en manos de alguien de confianza, en sobres cerrados, con instrucciones de entregarlos a quien siga el proyecto. Cuando haya una segunda persona mantenedora se le entrega un token propio con otra subllave de firma de la misma primaria.
+Hasta que las dos personas de custodia reciban sus partes, la llave la custodia solo Liga y, si falta, nadie puede firmar ni revocar. Cuando haya una segunda persona mantenedora se le entrega un token propio con otra subllave de firma de la misma primaria.

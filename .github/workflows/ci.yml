@@ -264,6 +264,10 @@ jobs:
         run: tests/unit/firma.sh
       - name: Llave pública de releases publicada (huella y subllave vigente)
         run: tests/unit/llave-publicada.sh
+      - name: Custodia compartida de la llave (ssss, 2 de 3)
+        env:
+          NUXAI_MOTOR: docker
+        run: tests/unit/custodia-compartida.sh
       - name: Preparar una carpeta de release (preparar.sh)
         run: tests/unit/preparar-release.sh
 
