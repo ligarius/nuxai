@@ -16,8 +16,13 @@ su binario dentro de la raíz con su SHA-256, versión y licencia de Cargo, y
 cada crate de --crates (salida de `cargo tree --prefix none --format {p}`)
 con purl pkg:cargo y la suma SHA-256 de --cargo-lock.
 
+Con --asistente se añade el asistente de escritorio (#182), compilado con
+CMake al construir la imagen: su binario con su SHA-256, la versión de
+applications/ai-desktop/CMakeLists.txt y la licencia del workspace.
+
 Uso: sbom-spdx.py --raiz RUTA --nombre NOMBRE
-                  [--gateway RUTA_EN_LA_RAIZ --cargo-lock Cargo.lock --crates LISTA] > nombre.spdx.json
+                  [--gateway RUTA_EN_LA_RAIZ --cargo-lock Cargo.lock --crates LISTA]
+                  [--asistente RUTA_EN_LA_RAIZ --cargo-lock Cargo.lock] > nombre.spdx.json
 """
 
 import argparse
@@ -133,6 +138,32 @@ def paquetes_gateway(raiz, binario, lock_path, lista_path):
     return docs, relaciones
 
 
+def paquete_asistente(raiz, binario, lock_path):
+    """Paquete SPDX y relación del asistente de escritorio."""
+    repo = os.path.dirname(os.path.abspath(lock_path))
+    with open(os.path.join(repo, "applications/ai-desktop/CMakeLists.txt"), encoding="utf-8") as f:
+        m = re.search(r"project\(nuxai-asistente VERSION ([0-9.]+)", f.read())
+    if not m:
+        raise SystemExit("no encuentro la versión del asistente en applications/ai-desktop/CMakeLists.txt")
+    with open(os.path.join(raiz, binario.lstrip("/")), "rb") as f:
+        suma = hashlib.sha256(f.read()).hexdigest()
+    ident = "SPDXRef-App-nuxai-asistente"
+    paquete = {
+        "SPDXID": ident,
+        "name": "nuxai-asistente",
+        "versionInfo": m.group(1),
+        "downloadLocation": "https://github.com/ligarius/nuxai",
+        "filesAnalyzed": False,
+        "licenseConcluded": "NOASSERTION",
+        "licenseDeclared": licencia_workspace(lock_path),
+        "copyrightText": "NOASSERTION",
+        "checksums": [{"algorithm": "SHA256", "checksumValue": suma}],
+        "sourceInfo": f"binario {binario} compilado al construir la imagen con CMake y Qt 6 de Ubuntu",
+        "primaryPackagePurpose": "APPLICATION",
+    }
+    return paquete, {"spdxElementId": "SPDXRef-Sistema", "relationshipType": "CONTAINS", "relatedSpdxElement": ident}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--raiz", required=True, help="raíz del sistema (la que tiene var/lib/dpkg)")
@@ -140,9 +171,12 @@ def main():
     p.add_argument("--gateway", help="ruta del binario del AI Gateway dentro de la raíz")
     p.add_argument("--cargo-lock", help="Cargo.lock con que se compiló el gateway")
     p.add_argument("--crates", help="lista de crates del gateway (cargo tree --prefix none --format {p})")
+    p.add_argument("--asistente", help="ruta del binario del asistente de escritorio dentro de la raíz")
     args = p.parse_args()
     if args.gateway and not (args.cargo_lock and args.crates):
         p.error("--gateway necesita --cargo-lock y --crates")
+    if args.asistente and not args.cargo_lock:
+        p.error("--asistente necesita --cargo-lock (para ubicar el repo y su licencia)")
 
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "0"))
     creado = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -197,6 +231,10 @@ def main():
         extra, extra_rel = paquetes_gateway(args.raiz, args.gateway, args.cargo_lock, args.crates)
         docs_paquetes += extra
         relaciones += extra_rel
+    if args.asistente:
+        paquete, relacion = paquete_asistente(args.raiz, args.asistente, args.cargo_lock)
+        docs_paquetes.append(paquete)
+        relaciones.append(relacion)
 
     doc = {
         "spdxVersion": "SPDX-2.3",

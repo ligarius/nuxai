@@ -155,7 +155,15 @@ if [ -f "$rc" ]; then
       grep -o '<command>[^<]*</command>' "$rc" | sed 's/<[^>]*>//g'; } \
       | sed 's/^lxqt-qdbus run //' | awk '{print $1}' | sort -u)
   for programa in "${programas[@]}"; do
-    if command -v "$programa" >/dev/null; then
+    if [ "$programa" = nuxai-asistente ]; then
+      # Se compila al construir la ISO (#182), no viene de un paquete: aquí se
+      # comprueba que la ISO lo instala; la VM prueba el atajo de verdad.
+      if grep -q "/usr/bin/$programa" /nuxai/distro/image-build/construir-iso.sh; then
+        ok "atajo de labwc: la ISO instala $programa"
+      else
+        falla "atajo de labwc: la ISO no instala $programa"
+      fi
+    elif command -v "$programa" >/dev/null; then
       ok "atajo de labwc: $programa instalado"
     else
       falla "atajo de labwc: falta $programa"
