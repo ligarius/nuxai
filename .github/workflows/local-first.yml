@@ -36,7 +36,7 @@ jobs:
       - name: Unidades válidas
         run: |
           sudo install -D -m 0755 target/release/nuxai-ai-core /usr/libexec/nuxai/nuxai-ai-core
-          systemd-analyze verify integrations/systemd/nuxai.slice integrations/systemd/nuxai-ai-core.service
+          systemd-analyze verify integrations/systemd/nuxai.slice integrations/systemd/nuxai-apparmor.service integrations/systemd/nuxai-ai-core.service
       - name: Sin egreso (modo normal)
         run: sudo tests/security/egreso-test.sh --modo normal
       - name: Sin egreso (modo offline estricto)

@@ -4,6 +4,8 @@
 [Unit]
 Description=AI Gateway de Nuxai
 Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0021-arquitectura-del-ai-gateway.md
+Requires=nuxai-apparmor.service
+After=nuxai-apparmor.service
 
 [Service]
 Type=exec
@@ -26,6 +28,7 @@ IPAddressDeny=any
 RestrictAddressFamilies=AF_UNIX
 
 # Endurecimiento (systemd.exec(5) de systemd 259).
+AppArmorProfile=nuxai-ai-core
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

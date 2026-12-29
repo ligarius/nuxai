@@ -1,0 +1,40 @@
+# Perfil AppArmor de nuxai-motor (ADR 0005, especificación §11.2).
+# llama-server: lee modelos y habla por su socket Unix. No ejecuta nada ni usa la red.
+# Lo aplica systemd con AppArmorProfile= y lo carga nuxai-apparmor.service.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+# Sin ruta de enlace: no afecta a quien use llama-server por su cuenta.
+profile nuxai-motor flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/openssl>
+
+  /usr/bin/llama-server mr,
+  # ExecStartPost= espera al socket con Python bajo este mismo perfil. Es
+  # permiso de lectura y mapeo, no de ejecución: el motor no puede lanzarlo.
+  /usr/bin/python3{,.[0-9]*} mr,
+
+  # ggml busca sus backends listando la carpeta del ejecutable y la actual:
+  # solo nombres, no contenido.
+  / r,
+  /usr/bin/ r,
+
+  # El cargador de Vulkan mira qué controladores hay. Sin /dev/dri
+  # (PrivateDevices=yes) el motor usa solo la CPU.
+  /etc/vulkan/{icd,explicit_layer,implicit_layer}.d/{,*.json} r,
+  /usr/share/vulkan/{icd,explicit_layer,implicit_layer}.d/{,*.json} r,
+
+  # llama-server busca su carpeta personal al arrancar y funciona sin ella.
+  # Se niega sin llenar el registro.
+  deny /etc/nsswitch.conf r,
+  deny /etc/passwd r,
+
+  /var/lib/nuxai/modelos/*.gguf r,
+  @{run}/nuxai/motor/ r,
+  @{run}/nuxai/motor/llama.sock rw,
+
+  # Núcleos y memoria de la CPU para elegir hilos y backend.
+  @{sys}/devices/system/{cpu,node}/** r,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+}
