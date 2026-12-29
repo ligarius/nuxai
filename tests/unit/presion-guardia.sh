@@ -46,6 +46,10 @@ caso "con margen y presión baja sigue" "None" "pm.motivo_parada(900000, 0, 3.0)
 caso "poca RAM pero swap libre sigue" "None" "pm.motivo_parada(90000, 800000, 3.0)"
 caso "sin PSI decide solo la memoria" "None" "pm.motivo_parada(900000, 0, None)"
 caso "lee MemAvailable de un archivo" "90000" "pm.meminfo('MemAvailable', t + '/meminfo')"
+# Para comparar mecanismos de OOM (#137) las guardias se ajustan por entorno.
+NUXAI_RESERVA_MIB=0 caso "sin guardia de memoria agotada sigue" "None" "pm.motivo_parada(90000, 0, 3.0)"
+NUXAI_PSI_MAX=90 caso "con PSI_MAX=90 una presión de 55 % sigue" "None" "pm.motivo_parada(900000, 500000, 55.5)"
+NUXAI_HIJO_ADJ=0 caso "oom_score_adj del hijo por entorno" "0" "pm.HIJO_ADJ"
 
 if [ "$fallas" -gt 0 ]; then
   echo "[presion-guardia] $fallas caso(s) fallaron"
