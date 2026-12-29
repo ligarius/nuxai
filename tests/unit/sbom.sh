@@ -7,7 +7,9 @@
 #   3. dos ejecuciones con el mismo SOURCE_DATE_EPOCH dan el mismo archivo;
 #   4. con --gateway, el AI Gateway (binario que no es de dpkg, #123) aparece
 #      con su versión, licencia y suma, y sus crates con purl pkg:cargo y la
-#      suma de Cargo.lock.
+#      suma de Cargo.lock;
+#   5. con --asistente, el asistente de escritorio (#182) aparece con su
+#      versión, licencia y suma.
 # Uso: tests/unit/sbom.sh
 set -euo pipefail
 
@@ -78,6 +80,23 @@ assert sum(1 for p in doc["packages"] if p["name"] == "axum") == 1
 rel = {(r["spdxElementId"], r["relationshipType"], r["relatedSpdxElement"]) for r in doc["relationships"]}
 assert ("SPDXRef-Sistema", "CONTAINS", gw["SPDXID"]) in rel
 assert (gw["SPDXID"], "DEPENDS_ON", ax["SPDXID"]) in rel
+PY
+
+  # 5. Asistente (#182): binario propio que no es de dpkg; versión del CMakeLists.
+  python3 /repo/scripts/build/sbom-spdx.py --raiz / --nombre nuxai-prueba \
+    --asistente /usr/bin/false --cargo-lock /repo/Cargo.lock >"$t/as.spdx.json"
+  pyspdxtools -i "$t/as.spdx.json" >"$t/valida-as.txt" 2>&1 || { falla "pyspdxtools no valida el SBOM con asistente:"; cat "$t/valida-as.txt"; }
+  python3 - "$t/as.spdx.json" <<PY && ok "el asistente está en el SBOM" || falla "falta el asistente en el SBOM"
+import hashlib, json, re, sys
+doc = json.load(open(sys.argv[1]))
+a = [p for p in doc["packages"] if p["name"] == "nuxai-asistente"][0]
+v = re.search(r"project\(nuxai-asistente VERSION ([0-9.]+)", open("/repo/applications/ai-desktop/CMakeLists.txt").read()).group(1)
+assert a["versionInfo"] == v, a
+assert a["licenseDeclared"] == "GPL-3.0-only", a
+suma = hashlib.sha256(open("/usr/bin/false", "rb").read()).hexdigest()
+assert {"algorithm": "SHA256", "checksumValue": suma} in a["checksums"], a
+rel = {(r["spdxElementId"], r["relationshipType"], r["relatedSpdxElement"]) for r in doc["relationships"]}
+assert ("SPDXRef-Sistema", "CONTAINS", a["SPDXID"]) in rel
 PY
 
   if cmp -s "$t/a.spdx.json" "$t/b.spdx.json"; then

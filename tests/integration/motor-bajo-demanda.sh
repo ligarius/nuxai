@@ -14,7 +14,12 @@
 #   4. tras la inactividad configurada el motor se detiene y su RAM vuelve
 #      (no queda proceso y el cgroup del motor desaparece);
 #   5. la siguiente petición lo vuelve a arrancar;
-#   6. ningún proceso escucha en TCP.
+#   6. ningún proceso escucha en TCP;
+#   7. si el núcleo mata al motor (SIGKILL), la siguiente petición lo rearranca;
+#   8. con AppArmor en el núcleo, cada servicio corre con su perfil en modo
+#      enforce y el del motor no deja leer /etc/passwd, ejecutar ni usar la red.
+# Los perfiles se cargan en el núcleo del equipo que corre la prueba.
+# NUXAI_EXIGIR_APPARMOR=1 (el CI) falla si el núcleo no tiene AppArmor.
 # Uso: tests/integration/motor-bajo-demanda.sh RUTA_AL_BINARIO_nuxai-ai-core
 set -euo pipefail
 
@@ -30,7 +35,7 @@ nombre=nuxai-prueba-motor
 FROM $imagen
 RUN apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-      systemd systemd-sysv llama.cpp python3-gguf python3-numpy curl iproute2 procps >/dev/null \
+      systemd systemd-sysv apparmor libapparmor1 llama.cpp python3-gguf python3-numpy curl iproute2 procps >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 CMD ["/sbin/init"]
 DOCKERFILE
@@ -42,7 +47,7 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
   -v "$raiz:/repo:ro" -v "$binario:/repo-bin/nuxai-ai-core:ro" "$etiqueta" >/dev/null
 
 # shellcheck disable=SC2016  # el script corre dentro del contenedor
-"${sudo_cmd[@]}" docker exec "$nombre" bash -euo pipefail -c '
+"${sudo_cmd[@]}" docker exec -e "exigir=${NUXAI_EXIGIR_APPARMOR:-0}" "$nombre" bash -euo pipefail -c '
   fallas=0
   ok() { echo "[motor-bajo-demanda] OK: $*"; }
   falla() { echo "[motor-bajo-demanda] FALLA: $*"; fallas=$((fallas + 1)); }
@@ -52,6 +57,29 @@ trap '"${sudo_cmd[@]}" docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
     sleep 0.2
   done
   echo "systemd: $(systemctl --version | head -1), estado $estado"
+
+  # securityfs no viene montado en el contenedor y hace falta para AppArmor.
+  aa=no
+  if [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null || true)" = Y ]; then
+    aa=si
+    mountpoint -q /sys/kernel/security || mount -t securityfs securityfs /sys/kernel/security
+  fi
+  # El registro del núcleo es el del equipo y guarda negaciones de corridas
+  # anteriores: solo cuenta lo que venga después de esta marca.
+  marca="motor-bajo-demanda-$(cat /proc/sys/kernel/random/uuid)"
+  if [ "$aa" = si ]; then echo "$marca" >/dev/kmsg; fi
+  # perfil PID NOMBRE: el proceso corre confinado con ese perfil. Ubuntu apila
+  # el perfil sobre "unconfined" cuando systemd ya cambió de usuario
+  # (apparmor_restrict_unprivileged_unconfined); el perfil manda igual.
+  perfil() {
+    [ "$aa" = si ] || return 0
+    local actual
+    actual=$(cat "/proc/$1/attr/apparmor/current" 2>/dev/null || cat "/proc/$1/attr/current" || true)
+    case "$actual" in
+      "$2 (enforce)" | "$2//&unconfined (enforce)") ok "perfil AppArmor $actual" ;;
+      *) falla "perfil de $2: \"$actual\"" ;;
+    esac
+  }
 
   # Instalación como en la ISO (#123): distro/ia/instalar-ia.sh y sysusers.
   /repo/distro/ia/instalar-ia.sh / /repo-bin/nuxai-ai-core >/dev/null
@@ -77,6 +105,7 @@ CONF
   systemctl start nuxai-motor.socket nuxai-modelo.socket nuxai-ai-core.service
   for _ in $(seq 50); do [ -S /run/nuxai/ai-core/gateway.sock ] && break; sleep 0.1; done
   token=$(cat /run/nuxai/ai-core/token)
+  perfil "$(systemctl show -P MainPID nuxai-ai-core.service)" nuxai-ai-core
   pedir() {
     curl -s -o /tmp/resp -w "%{http_code}" --max-time 120 --unix-socket /run/nuxai/ai-core/gateway.sock \
       -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
@@ -139,6 +168,8 @@ CONF
     pss=$(awk "/^Pss:/{print int(\$2/1024)}" "/proc/$pid/smaps_rollup")
     echo "llama-server: PSS ${pss} MiB, usuario $(ps -o user= -p "$pid")"
     [ "$(ps -o user= -p "$pid")" = nuxai-motor ] && ok "el motor corre como nuxai-motor" || falla "usuario del motor"
+    perfil "$pid" nuxai-motor
+    perfil "$(systemctl show -P MainPID nuxai-motor-proxy.service)" nuxai-motor-proxy
   fi
 
   # 3. Peticiones a la vez: un solo motor.
@@ -171,6 +202,72 @@ CONF
   # 5. La siguiente petición lo vuelve a arrancar.
   codigo=$(pedir)
   if [ "$codigo" = 200 ]; then ok "tras parar, la siguiente petición responde 200"; else falla "rearranque: $codigo"; diagnostico; fi
+
+  # 7. Si el núcleo mata al motor por falta de memoria (SIGKILL), la
+  # siguiente petición lo vuelve a arrancar (#186: con OOMScoreAdjust=1000
+  # el motor murió y la recarga falló).
+  pid=$(pgrep -x llama-server || true)
+  if [ -z "$pid" ]; then
+    falla "no hay llama-server que matar tras el rearranque"; diagnostico
+  else
+    kill -KILL "$pid"
+    for _ in $(seq 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+    sleep 1
+    codigo=$(pedir)
+    if [ "$codigo" = 200 ] && pgrep -x llama-server >/dev/null; then
+      ok "tras matar el motor con SIGKILL, la siguiente petición lo arranca y responde 200"
+    else
+      falla "tras SIGKILL del motor: $codigo $(head -c 300 /tmp/resp)"; diagnostico
+    fi
+  fi
+
+  # 8. El perfil del motor corta lo que el motor no necesita.
+  if [ "$aa" = si ]; then
+    if ! dmesg | grep "$marca" >/dev/null; then # sin -q: con pipefail, cortar dmesg a medias cuenta como fallo
+      falla "el registro del núcleo perdió la marca: no se sabe si hubo negaciones"
+    elif dmesg | sed "1,/$marca/d" | grep "apparmor=.DENIED" | grep "profile=.nuxai-"; then
+      falla "AppArmor negó algo que un servicio pidió en uso normal"
+    else
+      ok "ninguna negación de AppArmor en uso normal"
+    fi
+    systemctl show -P AppArmorProfile nuxai-modelo@prueba.service | grep -q nuxai-modelo \
+      && ok "nuxai-modelo declara su perfil" || falla "nuxai-modelo sin AppArmorProfile="
+    cat >/usr/lib/nuxai/prueba-perfil.py <<PY
+import os, socket
+def corta(que, f):
+    try:
+        f()
+    except PermissionError:
+        print("cortado", que)
+    else:
+        print("PERMITIDO", que)
+corta("leer", lambda: open("/etc/passwd").read())
+corta("ejecutar", lambda: os.posix_spawn("/usr/bin/true", ["true"], {}))
+corta("red", lambda: socket.socket(socket.AF_INET, socket.SOCK_STREAM).bind(("127.0.0.1", 0)))
+PY
+    # Como unidad y no con systemd-run, que necesita D-Bus y aquí no está.
+    cat >/run/systemd/system/prueba-perfil.service <<UNIDAD
+[Service]
+Type=oneshot
+User=nuxai-motor
+AppArmorProfile=nuxai-motor
+ExecStart=/usr/bin/python3 -I /usr/lib/nuxai/prueba-perfil.py
+StandardOutput=file:/tmp/prueba-perfil.txt
+StandardError=inherit
+UNIDAD
+    systemctl daemon-reload
+    systemctl start prueba-perfil.service || true
+    salida=$(cat /tmp/prueba-perfil.txt || true)
+    if [ "$(grep -c "^cortado" <<<"$salida")" = 3 ]; then
+      ok "el perfil del motor corta leer /etc/passwd, ejecutar y la red"
+    else
+      falla "el perfil del motor deja pasar: $salida"
+    fi
+  elif [ "${exigir:-0}" = 1 ]; then
+    falla "el núcleo no tiene AppArmor y NUXAI_EXIGIR_APPARMOR=1"
+  else
+    echo "[motor-bajo-demanda] AVISO: el núcleo no tiene AppArmor; perfiles sin comprobar"
+  fi
 
   [ "$fallas" -eq 0 ] || exit 1
 '

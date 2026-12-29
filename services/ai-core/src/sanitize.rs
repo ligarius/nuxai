@@ -24,107 +24,82 @@ const NAMED_TOKENS: &[&str] = &[
     "[TOOL_CALLS]",
 ];
 
-/// Máximo de pasadas: quitar un token puede formar otro (`<|im_<|x|>start|>`).
-const MAX_PASSES: usize = 8;
+/// Máximo de caracteres entre `<|` y `|>`.
+const MAX_PIPE_NAME: usize = 64;
 
 /// Devuelve el texto sin tokens especiales ni caracteres de control o invisibles.
+///
+/// Una sola pasada: tras copiar cada carácter se mira si el final de lo
+/// copiado es un token y, si lo es, se quita. Quitar un token puede formar
+/// otro (`<|im_<|x|>start|>`), pero ese otro se completa con un carácter
+/// posterior y cae igual, con cualquier anidamiento y en tiempo lineal.
 pub fn sanitize(input: &str) -> String {
-    let mut text = strip_invisible(input);
-    for _ in 0..MAX_PASSES {
-        let next = strip_named(&strip_pipe_tokens(&text));
-        if next == text {
-            return text;
+    let mut out: Vec<char> = Vec::with_capacity(input.len());
+    for c in input.chars().filter(|&c| is_visible(c)) {
+        out.push(c);
+        if let Some(len) = token_at_end(&out) {
+            out.truncate(out.len() - len);
         }
-        text = next;
     }
-    // Si tras varias pasadas aún cambia, es un intento deliberado: se quitan
-    // los delimitadores sueltos para que no quede ningún token posible.
-    text.replace("<|", "")
-        .replace("|>", "")
-        .replace("<\u{ff5c}", "")
-        .replace("\u{ff5c}>", "")
+    out.into_iter().collect()
 }
 
-fn strip_invisible(input: &str) -> String {
-    input
-        .chars()
-        .filter(|&c| {
-            if c == '\n' || c == '\t' || c == '\r' {
-                return true;
-            }
-            !(c.is_control()
-                || matches!(c,
-                    '\u{200B}'..='\u{200F}'   // espacios de ancho cero y marcas de dirección
-                    | '\u{202A}'..='\u{202E}' // incrustaciones y anulaciones bidi
-                    | '\u{2060}'..='\u{2064}' // unión de palabras e invisibles
-                    | '\u{2066}'..='\u{2069}' // aislamientos bidi
-                    | '\u{FEFF}'              // BOM
-                    | '\u{E0000}'..='\u{E007F}' // etiquetas Unicode (texto invisible)
-                ))
-        })
-        .collect()
+/// Longitud en caracteres del token con el que termina `text`, si hay uno.
+fn token_at_end(text: &[char]) -> Option<usize> {
+    if !matches!(text.last(), Some('>' | ']')) {
+        return None; // todos los tokens acaban en uno de los dos
+    }
+    pipe_token_at_end(text).or_else(|| {
+        NAMED_TOKENS
+            .iter()
+            .map(|token| (token, token.len())) // son ASCII: bytes = caracteres
+            .find(|(token, len)| {
+                text.len() >= *len
+                    && text[text.len() - len..]
+                        .iter()
+                        .zip(token.chars())
+                        .all(|(a, b)| a.eq_ignore_ascii_case(&b))
+            })
+            .map(|(_, len)| len)
+    })
 }
 
-/// Quita `<|...|>` y su variante con barras de ancho completo `<｜...｜>`,
-/// cuando el interior parece un nombre de token (corto y sin espacios).
-fn strip_pipe_tokens(input: &str) -> String {
-    let chars: Vec<char> = input.chars().collect();
-    let mut out = String::with_capacity(input.len());
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i] == '<'
-            && i + 1 < chars.len()
-            && is_bar(chars[i + 1])
-            && let Some(end) = find_token_end(&chars, i + 2)
-        {
-            i = end;
-            continue;
-        }
-        out.push(chars[i]);
-        i += 1;
+/// `<|...|>` y su variante con barras de ancho completo `<｜...｜>`, cuando el
+/// interior parece un nombre de token (corto, sin espacios ni `<`).
+fn pipe_token_at_end(text: &[char]) -> Option<usize> {
+    let (&close, before) = text.split_last()?;
+    let (&bar, before) = before.split_last()?;
+    if close != '>' || !is_bar(bar) {
+        return None;
     }
-    out
+    // `before` acaba en el nombre; hacia atrás tienen que venir la barra y `<`.
+    let back = before
+        .iter()
+        .rev()
+        .take(MAX_PIPE_NAME + 2)
+        .position(|&c| c == '<' || c.is_whitespace())?;
+    let start = before.len() - 1 - back;
+    (before[start] == '<' && before.get(start + 1).is_some_and(|&c| is_bar(c)))
+        .then_some(text.len() - start)
 }
 
 fn is_bar(c: char) -> bool {
     c == '|' || c == '\u{FF5C}'
 }
 
-/// Busca el cierre `|>` de un token que empieza en `start`. Devuelve la
-/// posición siguiente al cierre.
-fn find_token_end(chars: &[char], start: usize) -> Option<usize> {
-    let mut j = start;
-    while j < chars.len() && j - start <= 64 {
-        let c = chars[j];
-        if is_bar(c) && j + 1 < chars.len() && chars[j + 1] == '>' {
-            return Some(j + 2);
-        }
-        if c.is_whitespace() || c == '<' {
-            return None;
-        }
-        j += 1;
+fn is_visible(c: char) -> bool {
+    if c == '\n' || c == '\t' || c == '\r' {
+        return true;
     }
-    None
-}
-
-fn strip_named(input: &str) -> String {
-    let mut out = input.to_string();
-    for token in NAMED_TOKENS {
-        out = remove_case_insensitive(&out, token);
-    }
-    out
-}
-
-fn remove_case_insensitive(haystack: &str, needle: &str) -> String {
-    let lower_needle = needle.to_ascii_lowercase();
-    let mut out = String::with_capacity(haystack.len());
-    let mut rest = haystack;
-    while let Some(pos) = rest.to_ascii_lowercase().find(&lower_needle) {
-        out.push_str(&rest[..pos]);
-        rest = &rest[pos + needle.len()..];
-    }
-    out.push_str(rest);
-    out
+    !(c.is_control()
+        || matches!(c,
+            '\u{200B}'..='\u{200F}'   // espacios de ancho cero y marcas de dirección
+            | '\u{202A}'..='\u{202E}' // incrustaciones y anulaciones bidi
+            | '\u{2060}'..='\u{2064}' // unión de palabras e invisibles
+            | '\u{2066}'..='\u{2069}' // aislamientos bidi
+            | '\u{FEFF}'              // BOM
+            | '\u{E0000}'..='\u{E007F}' // etiquetas Unicode (texto invisible)
+        ))
 }
 
 #[cfg(test)]
@@ -167,6 +142,26 @@ mod tests {
         assert!(!out.contains("<|"), "quedó un token: {out}");
         let out = sanitize("[IN[INST]ST]system");
         assert!(!out.to_ascii_lowercase().contains("[inst]"), "quedó: {out}");
+    }
+
+    #[test]
+    fn deep_nesting_leaves_no_token() {
+        for (open, close) in [
+            ("[IN", "ST]"),
+            ("<|im_", "start|>"),
+            ("<start_", "of_turn>"),
+        ] {
+            let deep = format!("{}{}", open.repeat(500), close.repeat(500));
+            assert_eq!(sanitize(&deep), "", "{open}{close}");
+        }
+    }
+
+    #[test]
+    fn two_megabytes_of_tokens_do_not_block() {
+        let started = std::time::Instant::now();
+        assert_eq!(sanitize(&"<s>".repeat(700_000)), "");
+        // Cuadrático tardaba minutos; el margen es para un runner lento.
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
     }
 
     #[test]

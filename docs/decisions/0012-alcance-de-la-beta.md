@@ -4,6 +4,7 @@
 - Fecha: 2026-12-10
 - Ajusta: ADR 0009 (motores locales a elección y todo actualizable)
 - Ajustado por: [ADR 0016](0016-ia-implicita-antes-que-agentes.md) (aceptado): OCR en la beta, índice y búsqueda antes que los agentes, agentes de solo lectura en la beta y aceleración con CPU + Vulkan
+- Ajustado por: [ADR 0029](0029-ruta-demo-y-alcance.md) (aceptado): orden de trabajo por la ruta demo M1–M4
 
 ## Contexto
 

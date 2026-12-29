@@ -18,6 +18,11 @@ instalar_gateway() {
   install -D -m 0644 "$raiz/integrations/systemd/nuxai-sysusers.conf" /etc/sysusers.d/nuxai.conf
   install -D -m 0644 "$raiz/integrations/systemd/nuxai.slice" /etc/systemd/system/nuxai.slice
   install -D -m 0644 "$raiz/integrations/systemd/nuxai-ai-core.service" /etc/systemd/system/nuxai-ai-core.service
+  install -D -m 0644 "$raiz/integrations/systemd/nuxai-apparmor.service" /etc/systemd/system/nuxai-apparmor.service
+  local p
+  for p in nuxai-ai-core nuxai-motor nuxai-motor-proxy nuxai-modelo; do
+    install -D -m 0644 "$raiz/distro/apparmor/$p" "/etc/apparmor.d/$p"
+  done
   systemd-sysusers /etc/sysusers.d/nuxai.conf
   systemctl daemon-reload
   systemctl restart nuxai-ai-core.service

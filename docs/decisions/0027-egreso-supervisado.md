@@ -3,6 +3,7 @@
 - Estado: aceptado (2026-12-15, Liga)
 - Fecha: 2026-12-15
 - Issue: #152
+- Ajustado por: [ADR 0029](0029-ruta-demo-y-alcance.md) (aceptado): el proxy único llega después de la beta
 
 ## Contexto
 

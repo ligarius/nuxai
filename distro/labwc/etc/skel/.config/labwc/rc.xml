@@ -276,6 +276,10 @@
     <keybind key="W-p">
       <action name="Execute" command="pcmanfm-qt" />
     </keybind>
+    <!-- Asistente de Nuxai (ADR 0033, #182): conversa con el modelo local -->
+    <keybind key="W-space">
+      <action name="Execute" command="nuxai-asistente" />
+    </keybind>
     <keybind key="W-Return">
       <action name="Execute" command="lxqt-qdbus run qterminal"/>
     </keybind>
