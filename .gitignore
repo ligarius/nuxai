@@ -5,3 +5,6 @@ out/
 __pycache__/
 *.pyc
 target/
+
+# Esquemas que genera tauri-build al compilar la app del gate de escritorio
+tests/fixtures/gate-escritorio/tauri/gen/

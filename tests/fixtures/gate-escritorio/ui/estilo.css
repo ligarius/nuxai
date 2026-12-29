@@ -1,0 +1,6 @@
+body { margin: 0; font: 15px sans-serif; background: #12141c; color: #e6e6eb; display: flex; flex-direction: column; height: 100vh; }
+#mensajes { flex: 1; overflow-y: auto; padding: 12px; }
+.mensaje { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #1e2130; white-space: pre-wrap; }
+.mensaje.usuario { background: #2b3350; }
+#entrada { display: flex; gap: 8px; padding: 12px; }
+#texto { flex: 1; padding: 8px; }
