@@ -100,6 +100,7 @@ fn request() -> EngineRequest {
             source: "a.txt".into(),
             content: "dato".into(),
         }],
+        max_tokens: Some(32),
     }
 }
 
@@ -140,6 +141,7 @@ async fn streams_text_and_sends_documents_as_data() -> TestResult {
         .clone()
         .ok_or("sin cuerpo")?;
     assert_eq!(body["stream"], true);
+    assert_eq!(body["max_tokens"], 32, "el tope de tokens llega al motor");
     let messages = body["messages"].as_array().ok_or("sin mensajes")?;
     assert_eq!(messages[0]["role"], "system");
     assert_eq!(

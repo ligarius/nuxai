@@ -242,6 +242,7 @@ mod tests {
                 source: "a.txt".into(),
                 content: doc.into(),
             }],
+            max_tokens: None,
         }
     }
 

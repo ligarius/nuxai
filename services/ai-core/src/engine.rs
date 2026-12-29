@@ -45,6 +45,8 @@ pub struct EngineRequest {
     pub model: String,
     pub messages: Vec<Message>,
     pub documents: Vec<Document>,
+    /// Tope de tokens de la respuesta (ADR 0025); el gateway siempre lo fija.
+    pub max_tokens: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

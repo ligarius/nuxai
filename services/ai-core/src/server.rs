@@ -4,6 +4,11 @@
 //! - `GET /v1/models`: modelos del motor activo.
 //! - `POST /v1/chat/completions`: respuesta completa o en streaming (SSE,
 //!   como la API de OpenAI: `data: {...}` y al final `data: [DONE]`).
+//!
+//! Antes de llegar al motor, cada petición pasa el presupuesto y la admisión
+//! (ADR 0025): una generación a la vez, cola acotada por prioridad y `429`
+//! con `Retry-After` para lo que no cabe. El turno se suelta cuando termina
+//! la respuesta o cuando el cliente se desconecta.
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -21,24 +26,43 @@ use futures_util::stream;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use crate::admission::{Admission, Budget, Class, Limits, Permit};
 use crate::api::{ApiError, BLOCKED_TOOL_CALL, ChatRequest, ModelEntry, ModelList};
 use crate::auth::check_bearer;
-use crate::engine::{Engine, EngineEvent};
+use crate::engine::{Engine, EngineEvent, EngineRequest};
 use crate::guard::OutputGuard;
 
 pub struct AppState {
     pub engine: Arc<dyn Engine>,
     pub token: String,
     counter: AtomicU64,
+    admission: Admission,
+    budget: Budget,
 }
 
 impl AppState {
+    /// Gateway con la admisión y el presupuesto por defecto.
     pub fn new(engine: Arc<dyn Engine>, token: String) -> Arc<Self> {
+        Self::with_admission(engine, token, Limits::default(), Budget::default())
+    }
+
+    pub fn with_admission(
+        engine: Arc<dyn Engine>,
+        token: String,
+        limits: Limits,
+        budget: Budget,
+    ) -> Arc<Self> {
         Arc::new(Self {
             engine,
             token,
             counter: AtomicU64::new(0),
+            admission: Admission::new(limits),
+            budget,
         })
+    }
+
+    pub fn admission(&self) -> &Admission {
+        &self.admission
     }
 
     fn next_id(&self) -> String {
@@ -133,10 +157,13 @@ async fn chat(
         }
     };
     let stream_mode = request.stream;
-    let engine_request = match request.into_engine_request() {
+    let mut engine_request = match request.into_engine_request() {
         Ok(r) => r,
         Err(e) => return error_response(&e),
     };
+    if let Err(e) = apply_budget(&mut engine_request, state.budget) {
+        return error_response(&e);
+    }
     if !state
         .engine
         .models()
@@ -164,6 +191,12 @@ async fn chat(
         engine_request.messages.len(),
         engine_request.documents.len()
     );
+    // Se pide turno al final, con la petición ya validada. Si el cliente se
+    // desconecta mientras espera, hyper suelta este futuro y sale de la cola.
+    let permit = match state.admission.acquire(Class::Chat).await {
+        Ok(p) => p,
+        Err(r) => return queue_full(r.retry_after_secs),
+    };
     let model = engine_request.model.clone();
     let rx = state.engine.chat(engine_request);
     let meta = Meta {
@@ -172,10 +205,59 @@ async fn chat(
         created: now(),
     };
     if stream_mode {
-        stream_response(rx, meta)
+        stream_response(rx, meta, permit)
     } else {
-        complete_response(rx, meta).await
+        let response = complete_response(rx, meta).await;
+        drop(permit);
+        response
     }
+}
+
+/// Presupuesto por petición (ADR 0025, punto 4): `400 context_length_exceeded`
+/// antes de llegar al motor, y `max_tokens` siempre fijado.
+fn apply_budget(request: &mut EngineRequest, budget: Budget) -> Result<(), ApiError> {
+    let exceeded =
+        |msg: &str| ApiError::new(StatusCode::BAD_REQUEST, "context_length_exceeded", msg);
+    match request.max_tokens {
+        Some(n) if n > budget.max_tokens => {
+            return Err(exceeded(&format!(
+                "max_tokens supera el máximo de este equipo ({})",
+                budget.max_tokens
+            )));
+        }
+        Some(_) => {}
+        None => request.max_tokens = Some(budget.max_tokens),
+    }
+    let input: usize = request
+        .messages
+        .iter()
+        .map(|m| m.content.len())
+        .sum::<usize>()
+        + request
+            .documents
+            .iter()
+            .map(|d| d.source.len() + d.content.len())
+            .sum::<usize>();
+    if input > budget.max_input_bytes {
+        return Err(exceeded(
+            "la petición es demasiado larga para el contexto del modelo",
+        ));
+    }
+    Ok(())
+}
+
+/// `429` con `Retry-After` y el error en formato OpenAI.
+fn queue_full(retry_after_secs: u64) -> Response {
+    let err = ApiError::new(
+        StatusCode::TOO_MANY_REQUESTS,
+        "queue_full",
+        "el motor está ocupado; vuelve a intentarlo más tarde",
+    );
+    let mut response = error_response(&err);
+    if let Ok(v) = header::HeaderValue::from_str(&retry_after_secs.to_string()) {
+        response.headers_mut().insert(header::RETRY_AFTER, v);
+    }
+    response
 }
 
 struct Meta {
@@ -268,14 +350,18 @@ struct StreamState {
     guard: OutputGuard,
     meta: Meta,
     phase: Phase,
+    /// Turno de generación: se suelta al terminar o al soltarse el cuerpo
+    /// (el cliente se desconectó).
+    permit: Option<Permit>,
 }
 
-fn stream_response(rx: mpsc::Receiver<EngineEvent>, meta: Meta) -> Response {
+fn stream_response(rx: mpsc::Receiver<EngineEvent>, meta: Meta, permit: Permit) -> Response {
     let state = StreamState {
         rx,
         guard: OutputGuard::new(),
         meta,
         phase: Phase::Start,
+        permit: Some(permit),
     };
     let body = stream::unfold(state, |mut st| async move {
         let out = next_sse(&mut st).await?;
@@ -315,6 +401,7 @@ async fn next_sse(st: &mut StreamState) -> Option<String> {
                 None => End::Stop,
             };
             st.phase = Phase::Finished;
+            st.permit = None;
             let mut out = String::new();
             let rest = st.guard.finish();
             if !rest.is_empty() {

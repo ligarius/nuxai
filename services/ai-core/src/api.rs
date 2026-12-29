@@ -28,6 +28,12 @@ pub struct ChatRequest {
     pub tools: Option<Value>,
     #[serde(default)]
     pub functions: Option<Value>,
+    /// Tope de tokens de la respuesta (OpenAI: `max_tokens` o el más nuevo
+    /// `max_completion_tokens`, que manda si vienen los dos).
+    #[serde(default)]
+    pub max_tokens: Option<u32>,
+    #[serde(default)]
+    pub max_completion_tokens: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -154,6 +160,7 @@ impl ChatRequest {
             model: self.model,
             messages,
             documents,
+            max_tokens: self.max_completion_tokens.or(self.max_tokens),
         })
     }
 }

@@ -9,6 +9,10 @@
 //! `--modelo-archivo`, si el GGUF no existe el gateway responde que el modelo
 //! no está instalado en vez de despertar al motor.
 //!
+//! Admisión (ADR 0025): `--contexto N` (tokens de contexto del motor, de
+//! `NUXAI_CONTEXTO`; fija el presupuesto por petición), `--generaciones N`
+//! (a la vez, por defecto 1) y `--cola-chat N` (en espera, por defecto 1).
+//!
 //! Sin `--socket` ni `--token-file` usa `$RUNTIME_DIRECTORY` (lo fija systemd
 //! con `RuntimeDirectory=`): `gateway.sock` y `token`.
 
@@ -18,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use nuxai_ai_core::admission::{Budget, Limits};
 use nuxai_ai_core::auth::{generate_token, write_token_file};
 use nuxai_ai_core::engine::Engine;
 use nuxai_ai_core::engines::llamacpp::LlamaCppEngine;
@@ -33,11 +38,20 @@ struct Options {
     motor_socket: Option<PathBuf>,
     modelo: Option<String>,
     modelo_archivo: Option<PathBuf>,
+    limits: Limits,
+    budget: Budget,
 }
 
 const USAGE: &str = "uso: nuxai-ai-core [--socket RUTA] [--token-file RUTA] \
                      [--engine prueba|prueba-obediente|llama.cpp] \
-                     [--motor-socket RUTA --modelo ID [--modelo-archivo RUTA]]";
+                     [--motor-socket RUTA --modelo ID [--modelo-archivo RUTA]] \
+                     [--contexto N] [--generaciones N] [--cola-chat N]";
+
+fn number<T: std::str::FromStr>(name: &str, value: String) -> Result<T, String> {
+    value
+        .parse()
+        .map_err(|_| format!("{name} necesita un número: {value}"))
+}
 
 fn parse_args() -> Result<Options, String> {
     let runtime = std::env::var_os("RUNTIME_DIRECTORY").map(PathBuf::from);
@@ -47,6 +61,8 @@ fn parse_args() -> Result<Options, String> {
     let mut motor_socket = None;
     let mut modelo = None;
     let mut modelo_archivo = None;
+    let mut limits = Limits::default();
+    let mut budget = Budget::default();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("falta el valor de {arg}"));
@@ -57,6 +73,9 @@ fn parse_args() -> Result<Options, String> {
             "--motor-socket" => motor_socket = Some(PathBuf::from(value()?)),
             "--modelo" => modelo = Some(value()?),
             "--modelo-archivo" => modelo_archivo = Some(PathBuf::from(value()?)),
+            "--contexto" => budget = Budget::for_context(number(&arg, value()?)?),
+            "--generaciones" => limits.generations = number(&arg, value()?)?,
+            "--cola-chat" => limits.queue[1] = number(&arg, value()?)?,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("opción desconocida: {other}")),
         }
@@ -68,6 +87,8 @@ fn parse_args() -> Result<Options, String> {
         motor_socket,
         modelo,
         modelo_archivo,
+        limits,
+        budget,
     })
 }
 
@@ -131,7 +152,8 @@ async fn run(opts: Options) -> Result<(), String> {
             _ = int.recv() => {}
         }
     };
-    let result = axum::serve(listener, router(AppState::new(engine, token)))
+    let state = AppState::with_admission(engine, token, opts.limits.clone(), opts.budget);
+    let result = axum::serve(listener, router(state))
         .with_graceful_shutdown(shutdown)
         .await
         .map_err(|e| e.to_string());
