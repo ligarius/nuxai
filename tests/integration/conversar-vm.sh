@@ -10,8 +10,12 @@
 #   1. el usuario del escritorio (grupo nuxai) conversa por el AI Gateway, en
 #      streaming y completa (tests/integration/conversar-cliente.py);
 #   2. hay un solo llama-server, se mide su PSS y la RAM disponible;
-#   3. el escritorio sigue vivo (labwc y lxqt-panel);
-#   4. tras la inactividad el motor se detiene.
+#   3. el motor y el gateway corren con su perfil AppArmor en modo enforce y el
+#      escritorio sigue vivo (labwc y lxqt-panel);
+#   4. tras la inactividad el motor se detiene;
+#   5. el asistente (#182) se abre con Súper+Espacio, responde con el motor
+#      parado (lo carga) y se lee por accesibilidad; se mide su ventana y su
+#      PSS (tests/integration/asistente-vm-guion.py).
 # El primer token es siempre en frío: el modelo se copia antes de reiniciar y
 # no se lee hasta la primera petición; además se sueltan las cachés de página
 # justo antes. Con NUXAI_LECTURA_MBS el disco del sistema (donde queda el
@@ -23,7 +27,8 @@
 #   NUXAI_LECTURA_MBS (sin límite; MB/s de lectura del disco del sistema).
 # Otro modelo (medición, ADR 0032): NUXAI_MODELO_ARCHIVO, NUXAI_MODELO_SUMA y
 # NUXAI_MODELO_ID; la prueba lo pone en /etc/nuxai/motor.conf de la VM.
-# Resultado: out/conversar/resultado.txt con las líneas NUXAI-CONVERSAR y NUXAI-MOTOR.
+# Resultado: out/conversar/resultado.txt con las líneas NUXAI-CONVERSAR, NUXAI-MOTOR
+# y NUXAI-ASISTENTE.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -226,6 +231,8 @@ sudo("mkdir -p /etc/sddm.conf.d && printf \"[Autologin]\\nUser=" + usuario +
      "\\nSession=lxqt-wayland.desktop\\n\" > /etc/sddm.conf.d/zz-prueba-autologin.conf")
 copiar("tests/integration/conversar-cliente.py", "/tmp/conversar-cliente.py")
 sudo("install -m 0755 /tmp/conversar-cliente.py /usr/local/bin/conversar-cliente.py")
+copiar("tests/integration/asistente-vm-guion.py", "/tmp/asistente-vm-guion.py")
+sudo("install -m 0755 /tmp/asistente-vm-guion.py /usr/local/bin/asistente-vm-guion.py")
 enviar(f"echo '{clave}' | sudo -S -p '' systemctl reboot")
 
 arrancar_y_entrar("conversación")
@@ -254,6 +261,10 @@ motores = esperar(r"MOTORES=(\d+)", 60).group(1)
 enviar(f"echo '{clave}' | sudo -S -p '' sh -c 'p=$(pgrep -x llama-server | head -1); "
        "echo PSS_MIB=$(awk \"/^Pss:/{{print int(\\$2/1024)}}\" /proc/$p/smaps_rollup)'")
 pss = esperar(r"PSS_MIB=(\d+)", 60).group(1)
+# Ubuntu puede apilar el perfil sobre "unconfined"; el perfil manda igual.
+perfiles = sudo("for x in llama-server:nuxai-motor nuxai-ai-core:nuxai-ai-core; do "
+                "p=$(pgrep -f /${x%%:*} | head -1); "
+                "grep -qE \"^${x##*:}(//&unconfined)? \\(enforce\\)\" /proc/$p/attr/apparmor/current || exit 1; done", 60)
 enviar("echo DISPONIBLE_MIB=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)")
 disponible = esperar(r"DISPONIBLE_MIB=(\d+)", 60).group(1)
 escritorio = "vivo" if escritorio_vivo() else "muerto"
@@ -266,10 +277,23 @@ anotar(f"NUXAI-MOTOR motores={motores} pss_mib={pss} disponible_mib={disponible}
        f"escritorio={escritorio} parado_por_inactividad={parado}")
 if motores != "1":
     fallo(f"se esperaba un solo llama-server y hay {motores}")
+if perfiles != 0:
+    fallo("el motor o el gateway no corren con su perfil AppArmor en modo enforce")
 if escritorio != "vivo":
     fallo("el escritorio murió durante la inferencia")
 if parado != "si":
     fallo("el motor no se detuvo tras la inactividad")
+
+# Asistente (#182): Súper+Espacio, pregunta y respuesta leídas por
+# accesibilidad, con el motor parado (tiene que cargarlo).
+enviar("/usr/local/bin/asistente-vm-guion.py --timeout 900 2>&1")
+m = esperar(r"(NUXAI-ASISTENTE [^\r\n]+|ASISTENTE-FALLO[^\r\n]*)", 1200)
+anotar(m.group(1).strip())
+if not m.group(1).startswith("NUXAI-ASISTENTE") or "respuesta=ok" not in m.group(1):
+    leer()
+    fallo(f"el asistente no conversó: {m.group(1).strip()} {bufer[:400]!r}")
+if "cerrado_con_esc=si" not in m.group(1):
+    fallo("Esc no cerró el asistente")
 resultado.close()
 PY
 # Cada línea dice con cuánta RAM se midió (4 y 8 GB en el CI, #131), con qué

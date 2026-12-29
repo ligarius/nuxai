@@ -6,6 +6,8 @@
 [Unit]
 Description=Motor de IA de Nuxai (llama.cpp)
 Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0019-ciclo-de-vida-del-motor.md
+Requires=nuxai-apparmor.service
+After=nuxai-apparmor.service
 StopWhenUnneeded=yes
 
 [Service]
@@ -22,7 +24,7 @@ ExecStart=/usr/bin/llama-server --model ${NUXAI_MODELO} --alias ${NUXAI_MODELO_I
 # El motor se da por arrancado cuando su socket existe; así el puente no
 # conecta antes de tiempo. Mientras carga el modelo responde 503 y el
 # gateway informa el estado "cargando".
-ExecStartPost=/bin/sh -c 'for _ in $(seq 400); do [ -S /run/nuxai/motor/llama.sock ] && exit 0; sleep 0.05; done; exit 1'
+ExecStartPost=/usr/bin/python3 -I -S -c 'import os,sys,time; [sys.exit(0) if os.path.exists("/run/nuxai/motor/llama.sock") else time.sleep(0.05) for _ in range(400)]; sys.exit(1)'
 User=nuxai-motor
 Group=nuxai-motor
 Slice=nuxai.slice
@@ -40,6 +42,7 @@ MemoryMax=2200M
 IPAddressDeny=any
 RestrictAddressFamilies=AF_UNIX
 
+AppArmorProfile=nuxai-motor
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

@@ -8,6 +8,8 @@
 [Unit]
 Description=Instalador del modelo de IA de Nuxai
 Documentation=https://github.com/ligarius/nuxai/blob/main/docs/decisions/0022-instalar-el-modelo-inicial.md
+Requires=nuxai-apparmor.service
+After=nuxai-apparmor.service
 CollectMode=inactive-or-failed
 
 [Service]
@@ -31,6 +33,7 @@ RuntimeMaxSec=3h
 # Red: sockets IP solo para descargar (ver arriba).
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
+AppArmorProfile=nuxai-modelo
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

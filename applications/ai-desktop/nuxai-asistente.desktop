@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Asistente de Nuxai
+Name[en]=Nuxai Assistant
+Comment=Conversa con el modelo de IA local, sin red (Súper+Espacio)
+Comment[en]=Chat with the local AI model, offline (Super+Space)
+Exec=nuxai-asistente
+Icon=/usr/share/nuxai/logo.png
+Terminal=false
+Categories=Utility;
+Keywords=IA;AI;asistente;assistant;chat;

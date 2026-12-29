@@ -94,9 +94,9 @@ Dos equipos con la misma RAM rinden distinto. En el primer arranque, Nuxai medir
 
 ## Seguridad y privacidad
 
-La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Estas son las reglas que cada servicio de IA debe cumplir para entrar; el gateway y el motor ya cumplen en lo que les toca las de usuario propio, sandbox de systemd y red, con pruebas en el CI. **Los perfiles AppArmor propios todavía no existen**: llegan antes de la beta.
+La seguridad es la prioridad número uno del proyecto ([ADR 0005](docs/decisions/0005-seguridad-primero.md)), y cada fase del roadmap cierra con su propia puerta de seguridad. Estas son las reglas que cada servicio de IA debe cumplir para entrar; el gateway y el motor ya cumplen en lo que les toca las de usuario propio, perfil AppArmor, sandbox de systemd y red, con pruebas en el CI.
 
-- **Ningún componente de IA corre como root.** Cada servicio tiene usuario propio y sandbox de systemd, y en la beta tendrá además su perfil AppArmor.
+- **Ningún componente de IA corre como root.** Cada servicio tiene usuario propio, perfil AppArmor ([`distro/apparmor/`](distro/apparmor)) y sandbox de systemd.
 - **Local-first verificable.** Los servicios arrancan con la red denegada; el gateway y el motor escuchan solo en sockets Unix; una prueba de egreso en el CI falla ante cualquier conexión no autorizada ([ADR 0014](docs/decisions/0014-politica-de-red-y-modo-offline.md)).
 - **Sin telemetría.** Nada se envía sin que lo pidas. La nube solo se usa con permiso explícito y aviso.
 - **El contenido externo es dato, nunca instrucción.** Un documento o una página web no puede darle órdenes a un agente; hay pruebas de *prompt injection* en el CI.
