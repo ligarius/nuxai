@@ -1,0 +1,61 @@
+#!/bin/sh
+# Nuxai: escritorio del usuario live (#217). Corre después de 25adduser, que
+# crea la carpeta personal (antes no sirve copiar nada a /etc/skel).
+#  - "Instalar Nuxai" en ~/Desktop como enlace (Type=Link) al lanzador de
+#    /usr/share/applications. pcmanfm-qt (libfm-qt 2.3) pide confianza para
+#    cualquier .desktop ejecutable del escritorio y guarda esa confianza en
+#    metadatos de gvfs, que la imagen no trae; un enlace a /usr/share no la pide.
+#  - labwc con el teclado que 19keyboard dejó en /etc/default/keyboard
+#    (labwc no lee ese archivo; usa XKB_DEFAULT_LAYOUT de su environment).
+# Solo afecta a la sesión live: /root es la capa de escritura en memoria.
+# NUXAI_RAIZ y NUXAI_CASPER_FUNCIONES existen para la prueba
+# (tests/unit/casper-escritorio.sh).
+
+PREREQ="25adduser"
+DESCRIPTION="Nuxai: escritorio del usuario live..."
+
+prereqs()
+{
+	echo "$PREREQ"
+}
+
+case $1 in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# shellcheck source=/dev/null # existe solo dentro del initramfs de casper
+. "${NUXAI_CASPER_FUNCIONES:-/scripts/casper-functions}"
+
+raiz="${NUXAI_RAIZ:-/root}"
+casa="$raiz/home/$USERNAME"
+
+log_begin_msg "$DESCRIPTION"
+
+if [ -n "$USERNAME" ] && [ -d "$casa" ]; then
+	duenio="$(stat -c %u:%g "$casa")"
+
+	if [ -f "$raiz/usr/share/applications/nuxai-instalar.desktop" ]; then
+		mkdir -p "$casa/Desktop"
+		cat >"$casa/Desktop/nuxai-instalar.desktop" <<-LANZADOR
+		[Desktop Entry]
+		Type=Link
+		Name=Instalar Nuxai
+		Name[en]=Install Nuxai
+		Icon=/usr/share/nuxai/logo.png
+		URL=/usr/share/applications/nuxai-instalar.desktop
+		LANZADOR
+		chown "$duenio" "$casa/Desktop" "$casa/Desktop/nuxai-instalar.desktop"
+	fi
+
+	entorno="$casa/.config/labwc/environment"
+	distribucion="$(sed -n 's/^XKBLAYOUT="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$raiz/etc/default/keyboard" 2>/dev/null)"
+	if [ -f "$entorno" ] && [ -n "$distribucion" ]; then
+		sed -i '/^XKB_DEFAULT_LAYOUT=/d' "$entorno"
+		echo "XKB_DEFAULT_LAYOUT=$distribucion" >>"$entorno"
+	fi
+fi
+
+log_end_msg

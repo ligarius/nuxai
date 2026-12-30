@@ -141,7 +141,7 @@ jobs:
         run: tests/unit/espejo-anclado.sh
 
   grub-menu:
-    name: Menú de arranque de la ISO (tildes, idioma y teclado)
+    name: Arranque live de la ISO (GRUB, idioma, teclado y escritorio)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -154,6 +154,8 @@ jobs:
         run: sudo apt-get install -y -qq --no-install-recommends grub-common
       - name: Menú de GRUB
         run: tests/unit/grub-menu.sh
+      - name: Escritorio del usuario live (casper)
+        run: tests/unit/casper-escritorio.sh
 
   disco-en-uso-real:
     name: Instalador (disco en uso con LUKS2, LVM y swap reales)

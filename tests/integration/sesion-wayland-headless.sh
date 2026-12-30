@@ -285,6 +285,15 @@ if [ -n "$prefijo" ] && [ -f "$menu" ]; then
 else
   falla "el menú de aplicaciones '$menu' no existe (XDG_MENU_PREFIX='${prefijo}'): el menú del panel sale vacío"
 fi
+# Accesos del escritorio (#217): pcmanfm-qt escribe el de "Home" como un
+# .desktop ejecutable y, sin gvfs para guardar la confianza, pregunta
+# "Execute file" al abrir la carpeta personal.
+atajos="$(sed -n 's/^DesktopShortcuts=//p' /etc/xdg/pcmanfm-qt/lxqt/settings.conf)"
+if grep -qw Home <<<"$atajos"; then
+  falla "el escritorio crea el acceso Home, que pide confianza sin gvfs: DesktopShortcuts=$atajos"
+else
+  ok "el escritorio no crea accesos que pidan confianza (DesktopShortcuts=${atajos})"
+fi
 tema_sddm="$(sed -n "s/^Current=//p" /etc/sddm.conf.d/10-nuxai.conf 2>/dev/null || true)"
 meta="/usr/share/sddm/themes/$tema_sddm/metadata.desktop"
 if [ -n "$tema_sddm" ] && [ -f "$meta" ] \
