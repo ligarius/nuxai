@@ -13,7 +13,8 @@
 #      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
 #   7. existen los portales de archivos, captura, pantalla y preferencias, y
 #      el apagado de pantallas no usa xset (#41);
-#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada;
+#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada y
+#      el menú de aplicaciones del panel existe (#217);
 #   9. el greeter de SDDM elige LXQt (Wayland) como sesión inicial.
 #
 # No modifica el host: el repositorio se monta en solo lectura.
@@ -264,6 +265,15 @@ if pgrep -u "$usuario" -f 'swaybg .*/usr/share/nuxai/fondos/' >/dev/null; then
   ok "swaybg pinta el fondo de Nuxai"
 else
   falla "swaybg no usa el fondo de Nuxai"
+fi
+# Menú de aplicaciones (#217): el panel lee el menú XDG con el prefijo de la
+# sesión (XDG_MENU_PREFIX); sin ese archivo el menú sale vacío.
+prefijo="$(printf '%s\n' "${entorno[@]}" | sed -n 's/^XDG_MENU_PREFIX=//p')"
+menu="/etc/xdg/menus/${prefijo}applications.menu"
+if [ -n "$prefijo" ] && [ -f "$menu" ]; then
+  ok "menú de aplicaciones: $menu"
+else
+  falla "el menú de aplicaciones '$menu' no existe (XDG_MENU_PREFIX='${prefijo}'): el menú del panel sale vacío"
 fi
 tema_sddm="$(sed -n "s/^Current=//p" /etc/sddm.conf.d/10-nuxai.conf 2>/dev/null || true)"
 meta="/usr/share/sddm/themes/$tema_sddm/metadata.desktop"
