@@ -248,6 +248,16 @@ fi
 tema_lxqt="$(sed -n "s/^theme=//p" /etc/xdg/lxqt/lxqt.conf 2>/dev/null || true)"
 [ -n "$tema_lxqt" ] && [ -d "/usr/share/lxqt/themes/$tema_lxqt" ] \
   && ok "tema de LXQt instalado: $tema_lxqt" || falla "el tema de LXQt '${tema_lxqt:-?}' no existe"
+# El tema de LXQt sigue la paleta Noche (#217): sin los rojos del tema "dark"
+# (menú negro con selección roja) y con el fondo de Nuxai en el menú.
+qss="/usr/share/lxqt/themes/$tema_lxqt/lxqt-panel.qss"
+rojos="$(grep -rhoiE '#(640b0c|500709|50080a|780d0f|810b0f|870e10|880c10|960d12|960f11|d21518)' \
+  "/usr/share/lxqt/themes/$tema_lxqt"/*.qss 2>/dev/null | sort -u | tr '\n' ' ' || true)"
+if [ -f "$qss" ] && [ -z "$rojos" ] && grep -qi '#0B1220\|rgba(11, 18, 32' "$qss"; then
+  ok "el tema de LXQt usa la paleta Noche, sin rojos"
+else
+  falla "el tema de LXQt '${tema_lxqt:-?}' no sigue la paleta Noche (rojos: ${rojos:-ninguno})"
+fi
 tema_labwc="$(sed -n 's|.*<name>\(.*\)</name>.*|\1|p' "$rc" 2>/dev/null | head -1)"
 [ -n "$tema_labwc" ] && [ -f "/usr/share/themes/$tema_labwc/openbox-3/themerc" ] \
   && ok "tema de ventanas de labwc instalado: $tema_labwc" || falla "el tema de labwc '${tema_labwc:-?}' no existe"

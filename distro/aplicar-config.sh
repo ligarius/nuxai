@@ -24,3 +24,22 @@ for dir in "$origen"/*/etc "$origen"/*/usr/share; do
     echo "[aplicar-config] /$prefijo/$relativo"
   done < <(find "$dir" -type f -print0)
 done
+
+# Tema de LXQt "nuxai-noche" (#217): se deriva del tema "dark" de lxqt-themes
+# cambiando sus rojos y su negro por la paleta Noche (la misma de lxqt.conf y
+# del tema de SDDM). Así no se copia al repo la hoja de estilo entera.
+oscuro="$destino/usr/share/lxqt/themes/dark"
+noche="$destino/usr/share/lxqt/themes/nuxai-noche"
+if [ -d "$oscuro" ]; then
+  rm -rf "$noche"
+  cp -a "$oscuro" "$noche"
+  find "$noche" -name '*.qss' -exec sed -i \
+    -e 's/#960d12\|#960f11/#1A2A40/gI' \
+    -e 's/#810b0f\|#880c10\|#870e10/#26344D/gI' \
+    -e 's/#640b0c/#134E4A/gI' \
+    -e 's/#500709\|#50080a\|#780d0f/#131C2E/gI' \
+    -e 's/#d21518/#2DD4BF/gI' \
+    -e 's/rgba(0, 0, 0, 80%)/rgba(11, 18, 32, 95%)/g' \
+    -e 's/background: black;/background: #0B1220;/g' {} +
+  echo "[aplicar-config] /usr/share/lxqt/themes/nuxai-noche (derivado de dark)"
+fi
