@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 # Abre el instalador gráfico de Nuxai (Calamares, issue #93) desde la imagen live.
-# Calamares necesita root para particionar; se conserva el entorno de la sesión
-# (WAYLAND_DISPLAY, XDG_RUNTIME_DIR) para que la ventana salga en el escritorio.
+# Calamares necesita root para particionar. Su ventana tiene que salir en la
+# sesión Wayland de la persona, así que se le pasan WAYLAND_DISPLAY (como ruta
+# absoluta) y XDG_RUNTIME_DIR. No se usa "sudo -E": el sudo de Ubuntu 26.04 es
+# sudo-rs, que lo ignora, y entonces Qt cae a xcb y Calamares aborta. "sudo env"
+# funciona igual con sudo-rs y con el sudo clásico.
 # La configuración está en /etc/calamares (distro/installer/calamares en el repo).
 set -euo pipefail
 if [ "$(id -u)" -eq 0 ]; then
   exec calamares "$@"
 fi
-exec sudo -E calamares "$@"
+: "${XDG_RUNTIME_DIR:?falta XDG_RUNTIME_DIR: abre el instalador desde la sesión gráfica}"
+pantalla="${WAYLAND_DISPLAY:-wayland-0}"
+case "$pantalla" in
+  /*) ;;
+  *) pantalla="$XDG_RUNTIME_DIR/$pantalla" ;;
+esac
+if [ ! -S "$pantalla" ]; then
+  echo "nuxai-instalar-grafico: no hay sesión Wayland en $pantalla" >&2
+  exit 1
+fi
+exec sudo env WAYLAND_DISPLAY="$pantalla" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+  QT_QPA_PLATFORM=wayland calamares "$@"

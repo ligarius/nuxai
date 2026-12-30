@@ -8,6 +8,7 @@ sddm
 # Sesión
 labwc                  # compositor Wayland (trae xwayland para apps X11)
 lxqt-core              # panel, escritorio, lanzador, terminal, notificaciones, ajustes
+lxqt-menu-data         # /etc/xdg/menus/lxqt-applications.menu: sin él el menú del panel sale vacío (#217)
 lxqt-wayland-session   # startlxqtwayland y configuración de labwc para LXQt
 lxqt-powermanagement
 lxqt-themes

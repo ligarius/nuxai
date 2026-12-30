@@ -13,7 +13,8 @@
 #      portapapeles, las capturas, las notificaciones y el bloqueo (#37);
 #   7. existen los portales de archivos, captura, pantalla y preferencias, y
 #      el apagado de pantallas no usa xset (#41);
-#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada;
+#   8. la apariencia "Noche" (iconos, temas, fondo, SDDM) está instalada y
+#      el menú de aplicaciones del panel existe (#217);
 #   9. el greeter de SDDM elige LXQt (Wayland) como sesión inicial.
 #
 # No modifica el host: el repositorio se monta en solo lectura.
@@ -247,6 +248,16 @@ fi
 tema_lxqt="$(sed -n "s/^theme=//p" /etc/xdg/lxqt/lxqt.conf 2>/dev/null || true)"
 [ -n "$tema_lxqt" ] && [ -d "/usr/share/lxqt/themes/$tema_lxqt" ] \
   && ok "tema de LXQt instalado: $tema_lxqt" || falla "el tema de LXQt '${tema_lxqt:-?}' no existe"
+# El tema de LXQt sigue la paleta Noche (#217): sin los rojos del tema "dark"
+# (menú negro con selección roja) y con el fondo de Nuxai en el menú.
+qss="/usr/share/lxqt/themes/$tema_lxqt/lxqt-panel.qss"
+rojos="$(grep -rhoiE '#(640b0c|500709|50080a|780d0f|810b0f|870e10|880c10|960d12|960f11|d21518)' \
+  "/usr/share/lxqt/themes/$tema_lxqt"/*.qss 2>/dev/null | sort -u | tr '\n' ' ' || true)"
+if [ -f "$qss" ] && [ -z "$rojos" ] && grep -qi '#0B1220\|rgba(11, 18, 32' "$qss"; then
+  ok "el tema de LXQt usa la paleta Noche, sin rojos"
+else
+  falla "el tema de LXQt '${tema_lxqt:-?}' no sigue la paleta Noche (rojos: ${rojos:-ninguno})"
+fi
 tema_labwc="$(sed -n 's|.*<name>\(.*\)</name>.*|\1|p' "$rc" 2>/dev/null | head -1)"
 [ -n "$tema_labwc" ] && [ -f "/usr/share/themes/$tema_labwc/openbox-3/themerc" ] \
   && ok "tema de ventanas de labwc instalado: $tema_labwc" || falla "el tema de labwc '${tema_labwc:-?}' no existe"
@@ -264,6 +275,24 @@ if pgrep -u "$usuario" -f 'swaybg .*/usr/share/nuxai/fondos/' >/dev/null; then
   ok "swaybg pinta el fondo de Nuxai"
 else
   falla "swaybg no usa el fondo de Nuxai"
+fi
+# Menú de aplicaciones (#217): el panel lee el menú XDG con el prefijo de la
+# sesión (XDG_MENU_PREFIX); sin ese archivo el menú sale vacío.
+prefijo="$(printf '%s\n' "${entorno[@]}" | sed -n 's/^XDG_MENU_PREFIX=//p')"
+menu="/etc/xdg/menus/${prefijo}applications.menu"
+if [ -n "$prefijo" ] && [ -f "$menu" ]; then
+  ok "menú de aplicaciones: $menu"
+else
+  falla "el menú de aplicaciones '$menu' no existe (XDG_MENU_PREFIX='${prefijo}'): el menú del panel sale vacío"
+fi
+# Accesos del escritorio (#217): pcmanfm-qt escribe el de "Home" como un
+# .desktop ejecutable y, sin gvfs para guardar la confianza, pregunta
+# "Execute file" al abrir la carpeta personal.
+atajos="$(sed -n 's/^DesktopShortcuts=//p' /etc/xdg/pcmanfm-qt/lxqt/settings.conf)"
+if grep -qw Home <<<"$atajos"; then
+  falla "el escritorio crea el acceso Home, que pide confianza sin gvfs: DesktopShortcuts=$atajos"
+else
+  ok "el escritorio no crea accesos que pidan confianza (DesktopShortcuts=${atajos})"
 fi
 tema_sddm="$(sed -n "s/^Current=//p" /etc/sddm.conf.d/10-nuxai.conf 2>/dev/null || true)"
 meta="/usr/share/sddm/themes/$tema_sddm/metadata.desktop"
