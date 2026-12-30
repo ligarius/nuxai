@@ -10,7 +10,11 @@
 #      sin particionado manual y sin aceptar usuarios que ya existen;
 #   4. local-first: sin geoip, sin comprobación de internet, sin uploadServer;
 #   5. Calamares carga la configuración y la marca sin errores (pantalla
-#      virtual offscreen, 40 s).
+#      virtual offscreen, 40 s);
+#   6. calamares-desatendido maneja Calamares por accesibilidad;
+#   7. el lanzador "Instalar Nuxai" (nuxai-instalar-grafico) abre Calamares
+#      como lo haría la persona en la sesión live: desde su usuario, en su
+#      sesión Wayland y con el sudo de la imagen (sudo-rs, que ignora -E).
 # Uso: tests/unit/calamares-config.sh
 set -euo pipefail
 
@@ -30,7 +34,7 @@ if [ "$motor" = docker ] && ! docker info >/dev/null 2>&1; then sudo_cmd=(sudo);
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq >/dev/null
   apt-get install -y -qq --no-install-recommends calamares python3-yaml python3-jsonschema \
-    labwc qt6-wayland python3-pyatspi at-spi2-core dbus-bin dbus-daemon wtype >/dev/null
+    labwc qt6-wayland python3-pyatspi at-spi2-core dbus-bin dbus-daemon wtype sudo-rs >/dev/null
   cp -a /repo/distro/installer/calamares/. /etc/calamares/
   cp -a /repo/distro/branding/usr/share/nuxai /usr/share/
   python3 - <<PY
@@ -170,5 +174,30 @@ PY
     fi
   done
   echo "[calamares] OK: calamares-desatendido maneja Calamares por accesibilidad"
+
+  # 7. Lanzador de la sesión live: la persona (sin root) pulsa "Instalar Nuxai"
+  # dentro de su sesión labwc. La imagen trae sudo-rs, que ignora -E; si el
+  # entorno de Wayland no llega a Calamares, Qt cae a xcb y aborta.
+  sudo --version | head -1 | grep -q "^sudo-rs" || { echo "[calamares] FALLA: sudo no es sudo-rs"; exit 1; }
+  useradd -m persona
+  echo "persona ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/persona
+  install -d -m 0700 -o persona -g persona /run/user/persona
+  chmod 1777 /tmp/.X11-unix 2>/dev/null || true  # lo dejó el labwc de root del paso 6
+  runuser -u persona -- env XDG_RUNTIME_DIR=/run/user/persona WLR_BACKENDS=headless \
+    WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 labwc >/tmp/labwc-persona.log 2>&1 &
+  for _ in $(seq 50); do [ -S /run/user/persona/wayland-0 ] && break; sleep 0.2; done
+  [ -S /run/user/persona/wayland-0 ] || { echo "[calamares] FALLA: labwc de la persona no arrancó"; cat /tmp/labwc-persona.log; exit 1; }
+  lanzador="$(sed -n "s/^Exec=//p" /repo/distro/installer/nuxai-instalar.desktop)"
+  [ "$lanzador" = /usr/lib/nuxai/nuxai-instalar-grafico ] || { echo "[calamares] FALLA: Exec inesperado: $lanzador"; exit 1; }
+  estado=0
+  runuser -u persona -- env -i PATH=/usr/bin:/bin HOME=/home/persona XDG_RUNTIME_DIR=/run/user/persona \
+    WAYLAND_DISPLAY=wayland-0 timeout 40 /repo/distro/installer/nuxai-instalar-grafico -d \
+    >/tmp/lanzador.log 2>&1 || estado=$?
+  if [ "$estado" != 124 ] || grep -qiE "platform plugin|qt.qpa.xcb|Aborted" /tmp/lanzador.log \
+      || ! grep -qF "STARTUP: loadModules for all modules done" /tmp/lanzador.log; then
+    echo "[calamares] FALLA: el lanzador no abrió Calamares en la sesión de la persona (salida $estado):"
+    grep -iE "ignored|platform|xcb|Aborted|FATAL" /tmp/lanzador.log | head -10; tail -5 /tmp/lanzador.log; exit 1
+  fi
+  echo "[calamares] OK: \"Instalar Nuxai\" abre Calamares en la sesión Wayland de la persona con sudo-rs"
   echo "[calamares] todo correcto"
 '
