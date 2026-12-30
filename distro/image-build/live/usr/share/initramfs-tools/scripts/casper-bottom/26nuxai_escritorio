@@ -35,7 +35,8 @@ casa="$raiz/home/$USERNAME"
 log_begin_msg "$DESCRIPTION"
 
 if [ -n "$USERNAME" ] && [ -d "$casa" ]; then
-	duenio="$(stat -c %u:%g "$casa")"
+	# uid:gid de /etc/passwd: el busybox del initramfs no trae stat.
+	duenio="$(sed -n "s/^$USERNAME:[^:]*:\([0-9]*\):\([0-9]*\):.*/\1:\2/p" "$raiz/etc/passwd")"
 
 	if [ -f "$raiz/usr/share/applications/nuxai-instalar.desktop" ]; then
 		mkdir -p "$casa/Desktop"
@@ -47,14 +48,15 @@ if [ -n "$USERNAME" ] && [ -d "$casa" ]; then
 		Icon=/usr/share/nuxai/logo.png
 		URL=/usr/share/applications/nuxai-instalar.desktop
 		LANZADOR
-		chown "$duenio" "$casa/Desktop" "$casa/Desktop/nuxai-instalar.desktop"
+		[ -z "$duenio" ] || chown "$duenio" "$casa/Desktop" "$casa/Desktop/nuxai-instalar.desktop"
 	fi
 
 	entorno="$casa/.config/labwc/environment"
 	distribucion="$(sed -n 's/^XKBLAYOUT="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$raiz/etc/default/keyboard" 2>/dev/null)"
 	if [ -f "$entorno" ] && [ -n "$distribucion" ]; then
-		sed -i '/^XKB_DEFAULT_LAYOUT=/d' "$entorno"
-		echo "XKB_DEFAULT_LAYOUT=$distribucion" >>"$entorno"
+		# Se reescribe en el mismo archivo (sin sed -i) para que siga siendo del usuario.
+		resto="$(grep -v '^XKB_DEFAULT_LAYOUT=' "$entorno")"
+		printf '%s\nXKB_DEFAULT_LAYOUT=%s\n' "$resto" "$distribucion" >"$entorno"
 	fi
 fi
 
